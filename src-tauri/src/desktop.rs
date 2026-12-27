@@ -155,6 +155,7 @@ pub fn open_quick_window(app: &AppHandle) -> Result<(), AppError> {
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(true)
+        .transparent(true)
         .shadow(false)
         .build()?;
     let _ = window.set_focus();
@@ -228,6 +229,7 @@ fn open_tile_window_impl(
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(true)
+        .transparent(true)
         .shadow(false)
         .visible(false)
         .build()?;
@@ -424,6 +426,7 @@ pub fn open_tree_tile(app: &AppHandle, root_id: &str) -> Result<(), AppError> {
             .always_on_top(true)
             .skip_taskbar(true)
             .resizable(true)
+            .transparent(true)
             .shadow(false)
             .visible(false)
             .build()?;

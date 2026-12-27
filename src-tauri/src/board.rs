@@ -13,6 +13,10 @@ use std::path::{Path, PathBuf};
 pub const BOARD_FILE: &str = "board.json";
 /// 分组脑图文件存放的子目录：`boards/<groupId>.json`；未分组仍为 `board.json`
 pub const BOARDS_DIR: &str = "boards";
+/// 卡片可选强调色预设（与前端 `CARD_COLORS` 保持一致）
+pub const NODE_COLORS: [&str; 6] = [
+    "#7c9a6d", "#c98b5a", "#6e8fb5", "#b07aa8", "#c2a04a", "#5fa39a",
+];
 
 fn default_version() -> u32 {
     1
@@ -51,6 +55,9 @@ pub struct BoardNode {
     /// 是否以单便签磁贴形式钉在桌面
     #[serde(default)]
     pub pinned: bool,
+    /// 手动指定的卡片颜色（NODE_COLORS 之一）；None 表示按 id 哈希自动配色
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -109,6 +116,7 @@ impl Board {
             parent_id: None,
             collapsed: false,
             pinned: false,
+            color: None,
         })
     }
 }
@@ -202,6 +210,13 @@ pub fn normalize_board(mut board: Board) -> Board {
         }
         if node.parent_id.as_deref() == Some("") {
             node.parent_id = None;
+        }
+        if node
+            .color
+            .as_deref()
+            .is_some_and(|color| !NODE_COLORS.contains(&color))
+        {
+            node.color = None;
         }
     }
     board
@@ -382,6 +397,7 @@ mod tests {
             parent_id: parent.map(str::to_string),
             collapsed: false,
             pinned: false,
+            color: None,
         }
     }
 
@@ -519,5 +535,15 @@ mod tests {
         let mut board = board_with_nodes(&[("s", None), ("t", Some("s"))]);
         merge_nodes_in_board(&mut board, "s", "t");
         assert!(board.nodes["t"].parent_id.is_none());
+    }
+
+    #[test]
+    fn normalize_keeps_preset_colors_and_clears_unknown() {
+        let mut board = board_with_nodes(&[("a", None), ("b", None)]);
+        board.nodes.get_mut("a").unwrap().color = Some(NODE_COLORS[2].to_string());
+        board.nodes.get_mut("b").unwrap().color = Some("red".into());
+        let normalized = normalize_board(board);
+        assert_eq!(normalized.nodes["a"].color.as_deref(), Some(NODE_COLORS[2]));
+        assert_eq!(normalized.nodes["b"].color, None);
     }
 }

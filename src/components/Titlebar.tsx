@@ -30,8 +30,13 @@ export function Titlebar(props: { center?: ReactNode } = {}) {
     void getCurrentWindow().startDragging().catch(() => {});
   };
 
+  const handleDoubleClick = (event: MouseEvent) => {
+    if ((event.target as HTMLElement).closest(".titlebar-controls, .titlebar-center")) return;
+    void getCurrentWindow().toggleMaximize().catch(() => {});
+  };
+
   return (
-    <header className="titlebar" onMouseDown={startDrag} onDoubleClick={() => void getCurrentWindow().toggleMaximize().catch(() => {})}>
+    <header className="titlebar" onMouseDown={startDrag} onDoubleClick={handleDoubleClick}>
       <div className="titlebar-brand">
         <span className="brand-dot" />
         素 笺

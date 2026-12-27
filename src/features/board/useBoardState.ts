@@ -18,6 +18,8 @@ export interface BoardStateApi {
   flush: () => Promise<boolean>;
   /** 从后端重新读取 board（用于合并/数据目录切换等后端已改写的场景） */
   reload: () => Promise<void>;
+  /** 每次从后端重新读取后递增（外部改写导致，用于让调用方清空撤销栈） */
+  externalEpoch: number;
 }
 
 /**
@@ -33,6 +35,7 @@ export function useBoardState(
 ): BoardStateApi {
   const [board, setBoard] = useState<Board | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [externalEpoch, setExternalEpoch] = useState(0);
   const boardRef = useRef<Board | null>(null);
   const notesRef = useRef(notes);
   notesRef.current = notes;
@@ -114,6 +117,7 @@ export function useBoardState(
         : { board: fresh, changed: false };
       boardRef.current = synced.board;
       setBoard(synced.board);
+      setExternalEpoch((epoch) => epoch + 1);
       if (synced.changed) {
         dirtyRef.current = true;
         void flush();
@@ -179,5 +183,5 @@ export function useBoardState(
     if (synced.changed) commit(() => synced.board);
   }, [notes, notesReady, commit]);
 
-  return { board, loaded, commit, flush, reload };
+  return { board, loaded, commit, flush, reload, externalEpoch };
 }

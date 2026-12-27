@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARD_COLORS,
   CARD_H,
   CARD_W,
   applyPositions,
   buildEdgeList,
+  cardColor,
   childrenOf,
   computeVisibleIds,
   cullNodes,
@@ -15,6 +17,7 @@ import {
   layoutTrees,
   makeNode,
   rootOf,
+  setAllCollapsed,
   syncBoardWithNotes,
   viewportWorldRect,
   wouldCreateCycle,
@@ -184,5 +187,40 @@ describe("board layout", () => {
     expect(second.board.nodes["b"].parentId).toBeNull();
     expect(second.board.edges).toEqual([]);
     expect(second.board.treeTile.rootId).toBeNull();
+  });
+
+  it("cardColor prefers a valid preset color and falls back to hash-based color", () => {
+    const id = "note-color";
+    const auto = cardColor(id);
+    expect(CARD_COLORS).toContain(auto);
+    expect(cardColor(id)).toBe(auto);
+    expect(cardColor(id, CARD_COLORS[4])).toBe(CARD_COLORS[4]);
+    // 非法颜色回退到自动配色
+    expect(cardColor(id, "#123456")).toBe(auto);
+    expect(cardColor(id, null)).toBe(auto);
+  });
+
+  it("setAllCollapsed toggles only parent nodes and returns same board when unchanged", () => {
+    const board = makeBoard([
+      ["r", null],
+      ["c1", "r"],
+      ["g1", "c1"],
+      ["c2", "r"],
+      ["solo", null],
+    ]);
+    const collapsed = setAllCollapsed(board, true);
+    expect(collapsed).not.toBe(board);
+    expect(collapsed.nodes["r"].collapsed).toBe(true);
+    expect(collapsed.nodes["c1"].collapsed).toBe(true);
+    expect(collapsed.nodes["g1"].collapsed).toBe(false);
+    expect(collapsed.nodes["c2"].collapsed).toBe(false);
+    expect(collapsed.nodes["solo"].collapsed).toBe(false);
+    expect(computeVisibleIds(collapsed).size).toBe(2);
+    // 已经全部折叠时再折叠返回原对象
+    expect(setAllCollapsed(collapsed, true)).toBe(collapsed);
+    const expanded = setAllCollapsed(collapsed, false);
+    expect(expanded.nodes["r"].collapsed).toBe(false);
+    expect(expanded.nodes["c1"].collapsed).toBe(false);
+    expect(computeVisibleIds(expanded).size).toBe(5);
   });
 });

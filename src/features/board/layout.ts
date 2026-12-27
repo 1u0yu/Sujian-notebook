@@ -331,17 +331,37 @@ export function viewportCentering(zoom: number, viewW: number, viewH: number, po
 export function makeNode(point: Point, parentId: string | null = null): BoardNode {
   return { x: point.x, y: point.y, parentId, collapsed: false, pinned: false };
 }
+/** 卡片顶部色条配色预设（与 Rust `board::NODE_COLORS` 保持一致，明暗主题通用） */
+export const CARD_COLORS = ["#7c9a6d", "#c98b5a", "#6e8fb5", "#b07aa8", "#c2a04a", "#5fa39a"];
 
-/** 卡片顶部色条配色（按 noteId 哈希稳定选取，明暗主题通用） */
-const CARD_COLORS = ["#7c9a6d", "#c98b5a", "#6e8fb5", "#b07aa8", "#c2a04a", "#5fa39a"];
-
-export function cardColor(noteId: string): string {
+/** 卡片配色：优先使用手动指定的预设色，否则按 noteId 哈希稳定选取。 */
+export function cardColor(noteId: string, custom?: string | null): string {
+  if (custom && CARD_COLORS.includes(custom)) return custom;
   let hash = 2166136261 >>> 0;
   for (let i = 0; i < noteId.length; i++) {
     hash ^= noteId.charCodeAt(i);
     hash = Math.imul(hash, 16777619) >>> 0;
   }
   return CARD_COLORS[hash % CARD_COLORS.length];
+}
+
+/** 把所有有子节点的节点统一设为折叠或展开；没有变化时返回原 board。 */
+export function setAllCollapsed(board: Board, collapsed: boolean): Board {
+  const parents = new Set<string>();
+  for (const node of Object.values(board.nodes)) {
+    if (node.parentId && board.nodes[node.parentId]) parents.add(node.parentId);
+  }
+  let changed = false;
+  const nodes: Record<string, BoardNode> = {};
+  for (const [id, node] of Object.entries(board.nodes)) {
+    if (parents.has(id) && node.collapsed !== collapsed) {
+      nodes[id] = { ...node, collapsed };
+      changed = true;
+    } else {
+      nodes[id] = node;
+    }
+  }
+  return changed ? { ...board, nodes } : board;
 }
 
 /**

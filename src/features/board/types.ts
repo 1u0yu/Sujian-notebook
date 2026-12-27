@@ -16,6 +16,8 @@ export interface BoardNode {
   collapsed: boolean;
   /** 是否以单便签磁贴形式钉在桌面（由桌面磁贴同步） */
   pinned: boolean;
+  /** 手动指定的卡片颜色（CARD_COLORS 之一）；null/undefined 表示按 id 哈希自动配色 */
+  color?: string | null;
 }
 
 export interface BoardEdge {

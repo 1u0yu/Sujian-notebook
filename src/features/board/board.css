@@ -323,6 +323,12 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+.board-tool-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+  background: none;
+  color: var(--text-muted);
+}
 .board-tool-zoom {
   min-width: 48px;
   height: 30px;
@@ -501,6 +507,45 @@
 
 .board-card-menu {
   z-index: 70;
+}
+
+/* 卡片菜单顶部的配色选择行 */
+.board-color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.board-color-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+  flex-shrink: 0;
+}
+.board-color-dot:hover {
+  transform: scale(1.12);
+}
+.board-color-dot.active {
+  border-color: var(--text);
+}
+.board-color-dot.default {
+  width: auto;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 11px;
+  box-shadow: none;
+}
+.board-color-dot.default.active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ============ 桌面迷你树磁贴（tile-tree 窗口） ============ */

@@ -10,8 +10,16 @@ import {
   IconLink,
   IconMinus,
   IconPlus,
+  IconRedo,
+  IconUndo,
 } from "../../components/Icons";
-import { deleteNote, errorMessage, openTileWindow, openTileWindowAt } from "../notes/api";
+import {
+  createNote,
+  deleteNote,
+  errorMessage,
+  openTileWindow,
+  openTileWindowAt,
+} from "../notes/api";
 import { registerFlushHandler } from "../settings/flushRegistry";
 import { displayTitle } from "../notes/noteUtils";
 import { BoardCard } from "./BoardCard";
@@ -19,6 +27,7 @@ import { EdgeLayer, type EdgeLayerHandle } from "./EdgeLayer";
 import { EditorOverlay } from "./EditorOverlay";
 import { mergeNotes, openTreeTile } from "./api";
 import {
+  CARD_COLORS,
   CARD_H,
   CARD_W,
   LOD_ZOOM,
@@ -32,10 +41,13 @@ import {
   isOverlap,
   layoutForest,
   layoutTrees,
+  makeNode,
   rootOf,
+  setAllCollapsed,
   wouldCreateCycle,
 } from "./layout";
 import type { Point } from "./layout";
+import type { Board } from "./types";
 import { BOARD_SOURCE, useBoardState } from "./useBoardState";
 import { boundsOfPoints, useViewport } from "./useViewport";
 
@@ -70,6 +82,7 @@ interface DragState {
 
 const INITIAL_VIEWPORT = { x: 0, y: 0, zoom: 1 };
 const ZOOM_STEP = 1.2;
+const HISTORY_LIMIT = 50;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -109,9 +122,60 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
   const callbacksRef = useRef({ onError, onToast, reloadNotes, onCreateNote, onFocusHandled });
   callbacksRef.current = { onError, onToast, reloadNotes, onCreateNote, onFocusHandled };
 
-  const { board, loaded, commit, flush, reload } = useBoardState(notes, notesReady, group, (message) => callbacksRef.current.onError(message));
+  const { board, loaded, commit, flush, reload, externalEpoch } = useBoardState(notes, notesReady, group, (message) => callbacksRef.current.onError(message));
   const boardRef = useRef(board);
   boardRef.current = board;
+
+  // ---------------- 撤销 / 重做（只记录脑图拓扑与外观操作） ----------------
+  const historyRef = useRef<{ past: Board[]; future: Board[] }>({ past: [], future: [] });
+  const [historyFlags, setHistoryFlags] = useState({ canUndo: false, canRedo: false });
+  const refreshHistoryFlags = useCallback(() => {
+    setHistoryFlags((prev) => {
+      const next = {
+        canUndo: historyRef.current.past.length > 0,
+        canRedo: historyRef.current.future.length > 0,
+      };
+      return prev.canUndo === next.canUndo && prev.canRedo === next.canRedo ? prev : next;
+    });
+  }, []);
+  const commitWithHistory = useCallback(
+    (updater: (prev: Board) => Board, opts?: { immediate?: boolean }) => {
+      const prev = boardRef.current;
+      if (!prev) return;
+      const next = updater(prev);
+      if (next === prev) return;
+      const history = historyRef.current;
+      history.past.push(prev);
+      if (history.past.length > HISTORY_LIMIT) history.past.shift();
+      history.future = [];
+      refreshHistoryFlags();
+      commit(() => next, opts);
+    },
+    [commit, refreshHistoryFlags],
+  );
+  const undo = useCallback(() => {
+    const current = boardRef.current;
+    const previous = historyRef.current.past.pop();
+    if (!current || !previous) return;
+    historyRef.current.future.push(current);
+    refreshHistoryFlags();
+    commit((prev) => ({ ...previous, viewport: prev.viewport }), { immediate: true });
+    callbacksRef.current.onToast("已撤销");
+  }, [commit, refreshHistoryFlags]);
+  const redo = useCallback(() => {
+    const current = boardRef.current;
+    const next = historyRef.current.future.pop();
+    if (!current || !next) return;
+    historyRef.current.past.push(current);
+    refreshHistoryFlags();
+    commit((prev) => ({ ...next, viewport: prev.viewport }), { immediate: true });
+    callbacksRef.current.onToast("已重做");
+  }, [commit, refreshHistoryFlags]);
+  // 外部改写（迷你树折叠、桌面磁贴、合并等）后旧快照已不可靠，清空撤销栈
+  useEffect(() => {
+    historyRef.current = { past: [], future: [] };
+    refreshHistoryFlags();
+  }, [externalEpoch, refreshHistoryFlags]);
 
   // 退出 / 切换数据目录前，后端会请求所有窗口落盘并等待本窗口回执（脑图拓扑的未落盘改动也参与）
   useEffect(() => registerFlushHandler(flush), [flush]);
@@ -181,6 +245,27 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
 
   const noteMap = useMemo(() => new Map(notes.map((note) => [note.id, note])), [notes]);
 
+  // 组内便签集合变化（新建/删除）时旧快照的节点已过时，清空撤销栈
+  const noteIdsKey = useMemo(() => notes.map((note) => note.id).sort().join(","), [notes]);
+  const lastNoteIdsKeyRef = useRef(noteIdsKey);
+  useEffect(() => {
+    if (lastNoteIdsKeyRef.current === noteIdsKey) return;
+    lastNoteIdsKeyRef.current = noteIdsKey;
+    historyRef.current = { past: [], future: [] };
+    refreshHistoryFlags();
+  }, [noteIdsKey, refreshHistoryFlags]);
+
+  // 新建子卡片后等便签列表刷新完再自动打开编辑器
+  const pendingEditRef = useRef<string | null>(null);
+  useEffect(() => {
+    const pending = pendingEditRef.current;
+    if (pending && noteMap.has(pending) && boardRef.current?.nodes[pending]) {
+      pendingEditRef.current = null;
+      setSelectedId(pending);
+      setEditingId(pending);
+    }
+  }, [noteMap]);
+
   const points = useMemo(() => {
     const result: Record<string, Point> = {};
     if (board) {
@@ -224,6 +309,22 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
     return counts;
   }, [board]);
 
+  // 是否存在有子节点且展开/折叠的卡片（用于工具栏的「折叠全部 / 展开全部」按钮）
+  const parentStates = useMemo(() => {
+    if (!board) return { anyExpanded: false, anyCollapsed: false };
+    const parents = new Set<string>();
+    for (const node of Object.values(board.nodes)) {
+      if (node.parentId && board.nodes[node.parentId]) parents.add(node.parentId);
+    }
+    let anyExpanded = false;
+    let anyCollapsed = false;
+    for (const id of parents) {
+      if (board.nodes[id].collapsed) anyCollapsed = true;
+      else anyExpanded = true;
+    }
+    return { anyExpanded, anyCollapsed };
+  }, [board]);
+
   // board 变化后把卡片的 transform 与连线重新对齐到权威数据（拖动过程会直接改 DOM）
   useLayoutEffect(() => {
     const el = canvasRef.current;
@@ -262,6 +363,53 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
     [flush, reload],
   );
   performMergeRef.current = performMerge;
+
+  // 在卡片下新建子卡片：创建便签、挂到父节点下并展开重排，列表刷新后自动打开编辑器
+  const createChild = useCallback(
+    async (parentId: string) => {
+      const current = boardRef.current;
+      const parentNode = current?.nodes[parentId];
+      if (!current || !parentNode) return;
+      try {
+        await flush();
+        const created = await createNote(BOARD_SOURCE, group);
+        const point = { x: parentNode.x, y: parentNode.y + CARD_H + 64 };
+        commit((prev) => {
+          const parent = prev.nodes[parentId];
+          if (!parent) return prev;
+          const nodes = {
+            ...prev.nodes,
+            [parentId]: { ...parent, collapsed: false },
+            [created.id]: makeNode(point, parentId),
+          };
+          const next: Board = { ...prev, nodes };
+          const root = rootOf(next, parentId);
+          return applyPositions(next, layoutTrees(next, [root]));
+        }, { immediate: true });
+        setSelectedId(created.id);
+        pendingEditRef.current = created.id;
+        await callbacksRef.current.reloadNotes();
+        callbacksRef.current.onToast("已新建子卡片");
+      } catch (err) {
+        callbacksRef.current.onError(errorMessage(err));
+      }
+    },
+    [flush, commit, group],
+  );
+
+  const setCardColor = useCallback(
+    (noteId: string, color: string | null) => {
+      commitWithHistory(
+        (prev) => {
+          const node = prev.nodes[noteId];
+          if (!node || (node.color ?? null) === color) return prev;
+          return { ...prev, nodes: { ...prev.nodes, [noteId]: { ...node, color } } };
+        },
+        { immediate: true },
+      );
+    },
+    [commitWithHistory],
+  );
 
   // ---------------- 拖动 ----------------
   const dragRef = useRef<DragState | null>(null);
@@ -387,7 +535,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
       const dx = drag.lastDx;
       const dy = drag.lastDy;
       if (target && !wouldCreateCycle(currentBoard, drag.id, target)) {
-        commit(
+        commitWithHistory(
           (prev) => {
             const nodes = { ...prev.nodes };
             const dragged = nodes[drag.id];
@@ -402,7 +550,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
         );
         callbacksRef.current.onToast("已吸附为子节点");
       } else {
-        commit(
+        commitWithHistory(
           (prev) => {
             const nodes = { ...prev.nodes };
             for (const id of drag.subtree) {
@@ -425,7 +573,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [draggingId, commit, viewportRef]);
+  }, [draggingId, commitWithHistory, viewportRef]);
 
   // ---------------- 自由连线 ----------------
   const handleLinkHandleDown = useCallback(
@@ -470,7 +618,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
       );
       if (exists) return;
       const id = `free-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      commit((prev) => ({ ...prev, edges: [...prev.edges, { id, from: linkFrom, to: hit }] }), { immediate: true });
+      commitWithHistory((prev) => ({ ...prev, edges: [...prev.edges, { id, from: linkFrom, to: hit }] }), { immediate: true });
       callbacksRef.current.onToast("已添加自由连线");
     };
     window.addEventListener("pointermove", onMove);
@@ -481,7 +629,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [linkFrom, commit, viewportRef]);
+  }, [linkFrom, commitWithHistory, viewportRef]);
 
   // ---------------- 画布平移 / 滚轮 ----------------
   const panRef = useRef<{ clientX: number; clientY: number } | null>(null);
@@ -570,7 +718,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
   // ---------------- 操作 ----------------
   const toggleCollapse = useCallback(
     (noteId: string) => {
-      commit(
+      commitWithHistory(
         (prev) => {
           const node = prev.nodes[noteId];
           if (!node) return prev;
@@ -579,12 +727,12 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
         { immediate: true },
       );
     },
-    [commit],
+    [commitWithHistory],
   );
 
   const detachParent = useCallback(
     (noteId: string) => {
-      commit(
+      commitWithHistory(
         (prev) => {
           const node = prev.nodes[noteId];
           if (!node || !node.parentId) return prev;
@@ -594,7 +742,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
       );
       callbacksRef.current.onToast("已解除父子关系");
     },
-    [commit],
+    [commitWithHistory],
   );
 
   const performDelete = useCallback(
@@ -615,10 +763,10 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
 
   const handleDeleteFreeEdge = useCallback(
     (edgeId: string) => {
-      commit((prev) => ({ ...prev, edges: prev.edges.filter((edge) => edge.id !== edgeId) }), { immediate: true });
+      commitWithHistory((prev) => ({ ...prev, edges: prev.edges.filter((edge) => edge.id !== edgeId) }), { immediate: true });
       callbacksRef.current.onToast("已删除连线");
     },
-    [commit],
+    [commitWithHistory],
   );
 
   const handlePinTile = async (noteId: string) => {
@@ -643,7 +791,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
     const current = boardRef.current;
     if (!current) return;
     const next = applyPositions(current, layoutForest(current));
-    commit(() => next, { immediate: true });
+    commitWithHistory(() => next, { immediate: true });
     const ids = computeVisibleIds(next);
     const bounds = boundsOfPoints([...ids].map((id) => ({ x: next.nodes[id].x, y: next.nodes[id].y })));
     if (bounds && size.w > 0) fitAll(bounds, size.w, size.h);
@@ -657,6 +805,43 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
     const bounds = boundsOfPoints([...ids].map((id) => ({ x: current.nodes[id].x, y: current.nodes[id].y })));
     fitAll(bounds, size.w, size.h);
   };
+
+  // 脑图快捷键：Ctrl+Z 撤销 / Ctrl+Shift+Z 或 Ctrl+Y 重做 / Enter 编辑 / Delete 删除 / Tab 新建子卡片
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true'], .board-editor-overlay")) return;
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (ctrl && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (ctrl && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (confirmDelete || ctrl || event.altKey) return;
+      const current = boardRef.current;
+      const active =
+        selectedId && current?.nodes[selectedId] && visibleSetRef.current.has(selectedId) ? selectedId : null;
+      if (!active) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        setEditingId(active);
+      } else if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        setConfirmDelete(active);
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        void createChild(active);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo, selectedId, confirmDelete, createChild]);
 
   // 迷你树磁贴双击聚焦
   useEffect(() => {
@@ -726,7 +911,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
                   key={id}
                   note={note}
                   node={node}
-                  color={cardColor(id)}
+                  color={cardColor(id, node.color)}
                   selected={selectedId === id || mergeSource === id}
                   editing={editingId === id}
                   lod={lod}
@@ -754,7 +939,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
             top={overlayRect.top}
             width={overlayRect.width}
             height={overlayRect.height}
-            color={cardColor(editingId)}
+            color={cardColor(editingId, board?.nodes[editingId]?.color)}
             onSaved={(meta) => {
               callbacksRef.current.reloadNotes();
               void meta;
@@ -785,6 +970,29 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
           <button className="board-tool-btn text" title="一键树形整理" onClick={handleTidyAll}>
             整理
           </button>
+          <span className="board-tool-sep" />
+          <button
+            className="board-tool-btn text"
+            title={parentStates.anyExpanded ? "折叠全部子节点" : "展开全部子节点"}
+            disabled={!parentStates.anyExpanded && !parentStates.anyCollapsed}
+            onClick={() =>
+              commitWithHistory((prev) => setAllCollapsed(prev, parentStates.anyExpanded), { immediate: true })
+            }
+          >
+            {parentStates.anyExpanded ? "折叠全部" : "展开全部"}
+          </button>
+          <span className="board-tool-sep" />
+          <button className="board-tool-btn" title="撤销 (Ctrl+Z)" disabled={!historyFlags.canUndo} onClick={undo}>
+            <IconUndo size={15} />
+          </button>
+          <button
+            className="board-tool-btn"
+            title="重做 (Ctrl+Shift+Z)"
+            disabled={!historyFlags.canRedo}
+            onClick={redo}
+          >
+            <IconRedo size={15} />
+          </button>
         </div>
 
         {(mergeSource || linkFrom) && (
@@ -811,10 +1019,46 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
       {cardMenu && menuNote && menuNode && (
         <div
           className="menu-pop board-card-menu"
-          style={{ left: clamp(cardMenu.x, 8, Math.max(8, window.innerWidth - 170)), top: clamp(cardMenu.y, 8, Math.max(8, window.innerHeight - 280)) }}
+          style={{ left: clamp(cardMenu.x, 8, Math.max(8, window.innerWidth - 190)), top: clamp(cardMenu.y, 8, Math.max(8, window.innerHeight - 360)) }}
         >
+          <div className="board-color-row" aria-label="卡片颜色">
+            <button
+              type="button"
+              className={`board-color-dot default${!menuNode.color ? " active" : ""}`}
+              title="默认配色（按便签自动分配）"
+              onClick={() => {
+                setCardColor(cardMenu.noteId, null);
+                setCardMenu(null);
+              }}
+            >
+              自动
+            </button>
+            {CARD_COLORS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                className={`board-color-dot${menuNode.color === color ? " active" : ""}`}
+                style={{ background: color }}
+                title="设置卡片颜色"
+                onClick={() => {
+                  setCardColor(cardMenu.noteId, color);
+                  setCardMenu(null);
+                }}
+              />
+            ))}
+          </div>
           <button className="menu-item" onClick={() => { setEditingId(cardMenu.noteId); setCardMenu(null); }}>
             编辑内容
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              const parentId = cardMenu.noteId;
+              setCardMenu(null);
+              void createChild(parentId);
+            }}
+          >
+            新建子卡片
           </button>
           {(childCount.get(cardMenu.noteId) ?? 0) > 0 && (
             <button className="menu-item" onClick={() => { toggleCollapse(cardMenu.noteId); setCardMenu(null); }}>

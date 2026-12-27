@@ -275,3 +275,15 @@ sujian/
 - `cargo test --lib`：44 项通过
 - `npx vitest run`：7 个文件 62 项通过
 - `npx tsc --noEmit`：无错误
+
+## 16. 迭代记录（2026-12-26 ~ 12-27）：整库备份、圆角窗口、标题栏拖拽与脑图增强
+
+1. **整库备份与恢复**（`src-tauri/src/backup.rs`、`src/features/backup/`）：设置 → 备份与恢复导出单个 zip（便签、图片、分组、脑图、磁贴布局与去掉 `dataDir` 的设置）；恢复校验清单/路径/体积后先快照当前数据到 `backups/pre-restore-<时间>` 再整体换入并支持回滚；每日自动备份（`autoBackup` 设置，`backups/auto` 保留 5 份）；新增 `backup_export / backup_inspect / backup_restore / backup_dir` 命令。
+2. **浮动窗口圆角**：快捷便签、磁贴与迷你树磁贴窗口启用 `.transparent(true)`（macOS 开启 `macos-private-api` 与 `macOSPrivateApi`），`main.tsx` 在 `<html>` 上标记 `data-window-kind`，浮动窗口 body 透明，`.quick-shell` 使用 `--radius-lg`，磁贴既有 10px 圆角与阴影生效。
+3. **主窗口标题栏拖拽**：根因是 `.titlebar-center` 以 `flex: 1` 占满中间整行且拦截了 mousedown，只有左侧品牌区能触发 `startDragging()`。改为 `.titlebar-center { pointer-events: none }`、子控件 `pointer-events: auto`，并在双击处理中忽略控件区域。
+4. **脑图增强**：
+   - `BoardNode` 新增可选 `color` 字段（`board::NODE_COLORS` 校验，非法值清空），前端 `cardColor(noteId, custom)` 解析；右键菜单顶部提供配色选择行。
+   - `BoardWorkspace` 维护撤销/重做栈（上限 50），拓扑与配色操作统一走 `commitWithHistory`；外部重读（`useBoardState.externalEpoch`）或组内便签集合变化时清空。
+   - 右键「新建子卡片」/ 选中后 `Tab`：创建便签并挂为子节点、展开父节点、树形重排，列表刷新后自动进入编辑器；`Enter` 编辑选中卡片、`Delete`/`Backspace` 删除选中卡片。
+   - 工具栏新增「折叠全部 / 展开全部」（`setAllCollapsed`）与撤销/重做按钮。
+   - 测试：`cargo test --lib` 50 项；`vitest` 9 个文件 71 项；`tsc`/`vite build`/`clippy`/`fmt` 通过。

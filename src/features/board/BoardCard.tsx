@@ -3,7 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import type { NoteMeta } from "../../types";
 import { displayTitle } from "../notes/noteUtils";
 import { IconBranch, IconPinned } from "../../components/Icons";
-import { CARD_H, CARD_W, cardColor } from "./layout";
+import { CARD_H, CARD_W } from "./layout";
 import type { BoardNode } from "./types";
 
 export interface BoardCardProps {
@@ -33,7 +33,7 @@ export interface BoardCardProps {
  * 用 transform: translate3d 定位以走合成层，不改 top/left 触发布局。
  */
 export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
-  const { note, node, selected, editing, lod, hasChildren, dropTarget, dragging, linking } = props;
+  const { note, node, color, selected, editing, lod, hasChildren, dropTarget, dragging, linking } = props;
   const title = displayTitle(note);
   const style: CSSProperties = {
     width: CARD_W,
@@ -67,7 +67,7 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
         props.onOpenMenu(note.id, event.clientX, event.clientY);
       }}
     >
-      <div className="board-card-bar" style={{ background: cardColor(note.id) }} />
+      <div className="board-card-bar" style={{ background: color }} />
       <div className="board-card-head">
         <span className="board-card-title" title={title}>
           {title}

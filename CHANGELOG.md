@@ -9,6 +9,16 @@
 - 每日自动备份：`settings.json` 新增 `autoBackup` 字段（默认开启，旧配置缺省为 true）；启动时后台线程检查距上次自动备份是否超过 24 小时，自动在 `<数据目录>/backups/auto/` 生成备份并保留最近 5 份；设置面板提供「每日自动备份」开关与「打开备份文件夹」
 - 新增后端命令 `backup_export / backup_inspect / backup_restore / backup_dir` 与 `src-tauri/src/backup.rs`（5 项单测）；新增 `src/features/backup/api.ts`、`backupUtils.ts` 与 `tests/unit/backupUtils.test.ts`（4 项）
 - 数据目录迁移跳过 `backups/` 与恢复临时目录
+- 脑图增强：
+  - 撤销 / 重做：工具栏撤销/重做按钮与 `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`，覆盖拖动、吸附为子节点、折叠、解除父子、自由连线增删、一键整理与卡片配色；外部改写（迷你树折叠、桌面磁贴、合并、便签增删）时自动清空撤销栈
+  - 卡片配色：右键卡片菜单顶部可选 6 套预设色或「自动」配色；`board.json` 节点新增可选 `color` 字段（非法值在规范化时清为 `None`），卡片色条与编辑器覆盖层同步生效
+  - 新建子卡片：右键菜单「新建子卡片」或选中卡片按 `Tab`，创建便签并挂到父节点下（自动展开父节点并树形重排），列表刷新后自动打开编辑器
+  - 工具栏新增「折叠全部 / 展开全部」按钮；选中卡片后支持 `Enter` 编辑、`Delete`/`Backspace` 删除
+  - 新增纯函数 `setAllCollapsed`、`cardColor` 自定义色支持与对应单测；后端新增 `NODE_COLORS` 与规范化测试
+- 快捷便签窗口改为透明圆角窗口（14px 圆角）；磁贴与迷你树磁贴同步启用透明背景，使既有 10px 圆角与阴影生效；macOS 开启 `macOSPrivateApi` 以支持透明窗口
+
+### Changed
+- 主窗口标题栏中间区域的空白处现在也可拖动窗口/双击最大化：`.titlebar-center` 空白部分事件穿透到标题栏，仅其中的视图切换控件拦截鼠标事件；修复双击视图切换按钮误触发最大化
 
 ## [0.1.0] - 2026-12-25
 
