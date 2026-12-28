@@ -297,3 +297,10 @@ sujian/
 5. **测试状态**：`cargo test --lib` 50 项；`vitest` 9 个文件 75 项；`tsc` / `vite build` / `clippy` / `fmt` 通过。
 6. **浮动窗口跟随主题配色（同日调整）**：`--window-border` 改为随六套强调色取对应的半透明同色系值（浅色 alpha 0.45、深色 alpha 0.5）；快捷便签 `.quick-shell`、磁贴与迷你树磁贴 `.tile-shell` 表面统一使用 `var(--app-bg)`（随背景主题 / 自定义渐变同步变化；曾用 `--accent-soft` 渐隐，会与粉紫等背景主题冲突而改为沿用应用背景），`.quick-header` / `.tile-header` 透明，`.quick-brand` 文字改用 `--accent`，选中工具按钮改为 `--bg-elevated` 底 + `--accent` 字。
 7. **控件风格统一（同日调整）**：编辑区分组下拉从原生 `<select>` 改为 `.group-picker` 胶囊按钮 + `.menu-pop.group-menu` 自定义菜单（当前项 `--accent-soft` 高亮 + `IconCheck`，点击外部 / Esc 关闭，定位与右键菜单一致）；新增 `--bg-track`（浅色 rgba(15,23,42,0.06)、深色 rgba(0,0,0,0.3)），`.mode-switch`（编辑/预览与标题栏视图切换）与 `.segmented`（设置分段）统一为 9px 圆角轨道 + 6px 圆角浮起选中块（`--bg-elevated`、主题色文字、`0 1px 2px` 投影 + 1px `--border` 描边）。
+
+## 18. 迭代记录（2026-12-28）：编辑增强（格式命令、快捷键与格式栏）
+
+1. **格式命令纯函数**（`src/features/editor/format.ts`）：`applyFormat(doc, from, to, action)` 返回新文档与新选区，不依赖 CodeMirror；覆盖加粗/斜体/删除线/行内代码（选区内外标记均可反向取消，斜体与粗体 `**` 歧义按星号层数判断）、链接（选中文字作标签，占位「链接地址」选中待替换）、H1～H6（同级再次切换取消、不同级替换）、引用、无序/有序列表（有序列表自动编号）与代码块（整块围栏包裹/解包，空行插入模板）。
+2. **编辑器接入**（`MarkdownEditor.tsx`）：句柄新增 `applyFormat`；格式快捷键经 `keymap` 优先于默认键位注册（`Ctrl+B/I/Shift+X/E/K`、`Ctrl+1..6`、`Ctrl+Shift+Q/8/7/K`），`view.composing` 时不拦截；通过最小 diff 派发变更并设置新选区，保留撤销历史与图片即时预览。
+3. **界面**（`FormatBar.tsx`、`MainWindow.tsx`、`QuickNote.tsx`、`global.css`）：主窗口编辑模式在工具栏下方显示横向格式栏（`--bg-track` 轨道 + 1px 描边）；快捷便签编辑模式在右侧显示低透明度竖排格式栏（`.quick-format-rail`，默认 0.38 透明度、悬停展开、可滚动、预览模式不渲染），正文右侧预留 42px 内边距；按钮 `onMouseDown` 阻止默认以保持编辑器焦点与选区。
+4. **测试状态**：`vitest` 10 个文件 91 项通过（新增 `format.test.ts` 16 项）；`tsc --noEmit` 与 `vite build` 通过；桌面窗口内的实际交互尚未目视确认。

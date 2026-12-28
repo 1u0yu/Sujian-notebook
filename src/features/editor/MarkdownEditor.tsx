@@ -26,6 +26,7 @@ import { tags as t } from "@lezer/highlight";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { parseMarkdownImage } from "../markdown/imageMarkdown";
 import { resolveImageSrc } from "../markdown/imageSrc";
+import { applyFormat, type FormatAction } from "./format";
 
 export interface MarkdownEditorProps {
   value: string;
@@ -41,6 +42,8 @@ export interface MarkdownEditorHandle {
   focus: () => void;
   /** 在当前光标/选区处插入文本（自动补换行，光标停在插入内容之后） */
   insertText: (text: string) => void;
+  /** 对当前选区应用 Markdown 格式（加粗、标题、列表等） */
+  applyFormat: (action: FormatAction) => void;
 }
 
 /** 当前数据目录，用于把 `assets/...` 相对路径解析为 asset 协议地址。 */
@@ -213,6 +216,66 @@ const contentAttributes = EditorView.contentAttributes.of({
   "aria-label": "正文",
 });
 
+/** 计算 oldText -> newText 的最小替换区间，保留编辑器其余状态。 */
+function diffText(oldText: string, newText: string): { from: number; to: number; insert: string } | null {
+  if (oldText === newText) return null;
+  let start = 0;
+  const max = Math.min(oldText.length, newText.length);
+  while (start < max && oldText.charCodeAt(start) === newText.charCodeAt(start)) start++;
+  let endOld = oldText.length;
+  let endNew = newText.length;
+  while (
+    endOld > start &&
+    endNew > start &&
+    oldText.charCodeAt(endOld - 1) === newText.charCodeAt(endNew - 1)
+  ) {
+    endOld--;
+    endNew--;
+  }
+  return { from: start, to: endOld, insert: newText.slice(start, endNew) };
+}
+
+function applyFormatToView(view: EditorView, action: FormatAction) {
+  const selection = view.state.selection.main;
+  const doc = view.state.doc.toString();
+  const result = applyFormat(doc, selection.from, selection.to, action);
+  const changes = diffText(doc, result.value);
+  if (!changes) return;
+  view.dispatch({
+    changes,
+    selection: { anchor: result.selection.from, head: result.selection.to },
+    scrollIntoView: true,
+    userEvent: "input.format",
+  });
+  view.focus();
+}
+
+function formatKeyBinding(action: FormatAction) {
+  return (view: EditorView): boolean => {
+    if (view.composing) return false;
+    applyFormatToView(view, action);
+    return true;
+  };
+}
+
+const formatKeymap = [
+  { key: "Mod-b", run: formatKeyBinding("bold") },
+  { key: "Mod-i", run: formatKeyBinding("italic") },
+  { key: "Mod-Shift-x", run: formatKeyBinding("strikethrough") },
+  { key: "Mod-e", run: formatKeyBinding("inlineCode") },
+  { key: "Mod-k", run: formatKeyBinding("link") },
+  { key: "Mod-1", run: formatKeyBinding("heading1") },
+  { key: "Mod-2", run: formatKeyBinding("heading2") },
+  { key: "Mod-3", run: formatKeyBinding("heading3") },
+  { key: "Mod-4", run: formatKeyBinding("heading4") },
+  { key: "Mod-5", run: formatKeyBinding("heading5") },
+  { key: "Mod-6", run: formatKeyBinding("heading6") },
+  { key: "Mod-Shift-q", run: formatKeyBinding("quote") },
+  { key: "Mod-Shift-8", run: formatKeyBinding("bulletList") },
+  { key: "Mod-Shift-7", run: formatKeyBinding("orderedList") },
+  { key: "Mod-Shift-k", run: formatKeyBinding("codeBlock") },
+];
+
 /**
  * 带 Markdown 即时预览的编辑器（CodeMirror 6）。
  * 受控用法：传入 value；用户输入时通过 onChange 回传新文本。
@@ -244,7 +307,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           drawSelection(),
           EditorView.lineWrapping,
           gfmLanguage,
-          keymap.of([...defaultKeymap, ...historyKeymap]),
+          keymap.of([...formatKeymap, ...defaultKeymap, ...historyKeymap]),
           syntaxHighlighting(markdownHighlight),
           editorTheme,
           contentAttributes,
@@ -326,6 +389,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             scrollIntoView: true,
           });
           view.focus();
+        },
+        applyFormat(action: FormatAction) {
+          const view = viewRef.current;
+          if (!view) return;
+          applyFormatToView(view, action);
         },
       }),
       [],

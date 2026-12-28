@@ -5,6 +5,7 @@ import { useToast } from "../components/Toast";
 import { Titlebar } from "../components/Titlebar";
 import { NoteCard } from "../components/NoteCard";
 import { ConfirmDialog, MoreMenu, PromptDialog } from "../components/Dialog";
+import { FormatBar } from "../components/FormatBar";
 import { SettingsPanel } from "../components/SettingsPanel";
 import { TrashDialog } from "../components/TrashDialog";
 import { MarkdownPreviewLazy } from "../features/markdown/MarkdownPreviewLazy";
@@ -1155,6 +1156,12 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
                   <IconMore size={17} />
                 </button>
               </div>
+
+              {viewMode === "edit" && (
+                <div className="editor-format-row">
+                  <FormatBar onFormat={(action) => editorRef.current?.applyFormat(action)} />
+                </div>
+              )}
 
               <div className="editor-content">
                 {viewMode === "edit" ? (

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { useToast } from "../components/Toast";
+import { FormatBar } from "../components/FormatBar";
 import { IconBoard, IconClose, IconEdit, IconEye, IconImage } from "../components/Icons";
 import { MarkdownPreviewLazy } from "../features/markdown/MarkdownPreviewLazy";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../features/editor/MarkdownEditorLazy";
+import type { FormatAction } from "../features/editor/format";
 import { useImageInsert } from "../features/images/useImageInsert";
 import { useFileDrop } from "../features/images/useFileDrop";
 import { createNote, deleteNote, errorMessage, getNote, openBoardView, saveNote } from "../features/notes/api";
@@ -269,6 +271,10 @@ export function QuickNote({ dataDir }: { dataDir?: string }) {
     await openBoardView(noteRef.current?.id).catch((err) => toastRef.current.error(errorMessage(err)));
   };
 
+  const handleFormat = useCallback((action: FormatAction) => {
+    editorRef.current?.applyFormat(action);
+  }, []);
+
   return (
     <div
       className="quick-shell"
@@ -338,7 +344,7 @@ export function QuickNote({ dataDir }: { dataDir?: string }) {
         />
       </div>
 
-      <div className="quick-body">
+      <div className={`quick-body${mode === "edit" ? " has-format-rail" : ""}`}>
         {mode === "preview" ? (
           <div className="quick-preview">
             {note?.content.trim() ? (
@@ -360,6 +366,7 @@ export function QuickNote({ dataDir }: { dataDir?: string }) {
             }}
           />
         )}
+        {mode === "edit" && <FormatBar variant="vertical" className="quick-format-rail" onFormat={handleFormat} />}
       </div>
 
       <div className="quick-footer">

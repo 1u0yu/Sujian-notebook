@@ -201,3 +201,50 @@ export const IconRedo = (p: IconProps) => (
     <path d="M20 9H10a6 6 0 0 0 0 12h3" />
   </Svg>
 );
+
+export const IconBold = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2}>
+    <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7z" />
+    <path d="M7 12h7a3.5 3.5 0 0 1 0 7H7z" />
+  </Svg>
+);
+export const IconItalic = (p: IconProps) => (
+  <Svg {...p} strokeWidth={1.9}>
+    <path d="M10 5h6M8 19h6M14.5 5l-4 14" />
+  </Svg>
+);
+export const IconStrikethrough = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+    <path d="M16 7.2c-.5-1.4-2-2.2-4-2.2-2.2 0-3.7 1-3.7 2.6 0 1.1.8 1.9 2.3 2.4" />
+    <path d="M8 16.8c.5 1.4 2 2.2 4 2.2 2.2 0 3.7-1 3.7-2.6 0-1.1-.8-1.9-2.3-2.4" />
+  </Svg>
+);
+export const IconCode = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m9 8-4 4 4 4M15 8l4 4-4 4" />
+  </Svg>
+);
+export const IconQuote = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10 8H6v4h3c0 2-.8 3.2-2.5 4M19 8h-4v4h3c0 2-.8 3.2-2.5 4" />
+  </Svg>
+);
+export const IconList = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 6h11M9 12h11M9 18h11" />
+    <path d="M4.2 6h.01M4.2 12h.01M4.2 18h.01" strokeWidth={2.4} />
+  </Svg>
+);
+export const IconOrderedList = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10 6h10M10 12h10M10 18h10" />
+    <path d="M4 5.5 5 5v4M4 9h2M4 14.2c0-.7.5-1.2 1.2-1.2s1.2.4 1.2 1.1c0 .6-.4 1-1.2 1.8L4 17h2.6" />
+  </Svg>
+);
+export const IconCodeBlock = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+    <path d="m9.5 9.5-2.5 2.5 2.5 2.5M14.5 9.5l2.5 2.5-2.5 2.5" />
+  </Svg>
+);

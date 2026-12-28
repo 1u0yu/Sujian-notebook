@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Added
+- Markdown 格式快捷编辑：
+  - 新增 `src/features/editor/format.ts`：纯函数实现加粗、斜体、删除线、行内代码、链接、H1～H6 标题、引用、无序/有序列表与代码块的添加与取消（选区包裹/反向取消、行前缀整行切换、代码块整块包裹/解包，保持选区与光标位置），`tests/unit/format.test.ts` 16 项单测
+  - `MarkdownEditor` 句柄新增 `applyFormat`，注册格式快捷键（`Ctrl+B/I/Shift+X/E/K`、`Ctrl+1..6`、`Ctrl+Shift+Q/8/7/K`），输入法组合态不拦截；主窗口、快捷便签、磁贴与脑图编辑覆盖层通用
+  - 新增 `src/components/FormatBar.tsx`：主窗口编辑模式在工具栏下方显示横向格式栏；快捷便签编辑模式在右侧以低透明度隐式显示竖排格式栏（悬停/聚焦展开、预览模式不渲染，正文右侧预留内边距避免遮挡）；点击按钮不夺走编辑器焦点，对当前选区直接生效
 - 整库备份与恢复：设置 → 备份与恢复支持导出单个 `.zip`（含全部便签、图片、分组、脑图、磁贴布局与去掉 `dataDir` 的外观设置）；恢复前校验 `manifest.json` 格式版本、拒绝路径穿越/符号链接/非受管条目并限制条目数与解压体积（4 GiB），解压到 staging 校验后先把当前数据移入 `backups/pre-restore-<时间>` 安全快照再整体换入，失败自动回滚；恢复后重新载入便签/分组/脑图、隔离损坏便签、关闭迷你树磁贴并广播刷新，保留当前存储位置，快捷键冲突时沿用原快捷键
 - 每日自动备份：`settings.json` 新增 `autoBackup` 字段（默认开启，旧配置缺省为 true）；启动时后台线程检查距上次自动备份是否超过 24 小时，自动在 `<数据目录>/backups/auto/` 生成备份并保留最近 5 份；设置面板提供「每日自动备份」开关与「打开备份文件夹」
 - 新增后端命令 `backup_export / backup_inspect / backup_restore / backup_dir` 与 `src-tauri/src/backup.rs`（5 项单测）；新增 `src/features/backup/api.ts`、`backupUtils.ts` 与 `tests/unit/backupUtils.test.ts`（4 项）

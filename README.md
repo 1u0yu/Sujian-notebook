@@ -30,6 +30,7 @@
 - **便签管理**：新建、编辑、删除、置顶；自动保存（输入防抖 600ms，失焦/切换/退出前立即落盘）
 - **数据可靠性**：所有写盘改为「同目录唯一临时文件 → fsync → 原子替换」，断电/崩溃不留半截文件；保存带版本号校验，多个窗口同时编辑同一便签时后写不会静默覆盖先写（提示冲突并保留当前窗口内容）；定时/失焦/切换/关闭保存串行化，保存失败时不关闭窗口、不切换便签；退出与切换数据目录前后端会请求所有窗口落盘并等待回执，任一窗口失败或超时即取消退出/切换；删除便签与图片先进入回收站（侧栏底部可恢复或清空）；启动时无法解析的便签文件会隔离到 `corrupt/` 并提示；切换数据目录采用 staging + 备份的可回滚迁移
 - **Markdown 编辑与预览**：编辑态即时预览（Typora 式：图片在光标外直接显示为「图片 + 路径」，光标点入后恢复原始 Markdown 编辑）；可切换纯预览；支持 GFM 表格、任务列表、删除线、代码块；编辑器与预览组件均按需懒加载
+- **Markdown 格式快捷编辑**：主窗口编辑模式提供横向格式工具栏（H1～H3、加粗、斜体、删除线、行内代码、链接、引用、无序/有序列表、代码块），快捷便签编辑模式在右侧以低透明度隐式显示竖排格式栏（悬停展开、切到预览即隐藏）；选中文字后点击按钮或按快捷键即可应用/取消对应格式（标题、引用、列表、代码块按整行/整块切换）；同一套快捷键在主窗口、快捷便签、磁贴与脑图编辑覆盖层均可用
 - **插入图片**：工具栏选图 / 粘贴截图（`Ctrl+V`）/ 拖入图片文件；图片复制到应用数据目录 `assets/<便签id>/`，原图删除不影响便签
 - **搜索与标签**：标题 / 标签 / 正文全文检索；侧栏标签列表自动汇总
 - **快捷便签**：`Ctrl+Space` 随时呼出小窗，每次呼出都新开一条（可同时保留多条在桌面，旧便签自动保存到「未分组」），空便签关闭自动清理
@@ -122,6 +123,15 @@ cargo fmt --check
 | `Ctrl+S` | 立即保存当前便签 |
 | `Ctrl+F` | 聚焦搜索框 |
 | `Ctrl+B` | 便签视图 / 脑图视图切换 |
+| `Ctrl+B`（编辑区） | 加粗选中文字 |
+| `Ctrl+I` | 斜体 |
+| `Ctrl+Shift+X` | 删除线 |
+| `Ctrl+E` | 行内代码 |
+| `Ctrl+K` | 插入链接 |
+| `Ctrl+1` ～ `Ctrl+6` | 一级 ～ 六级标题（再次按同级取消） |
+| `Ctrl+Shift+Q` | 引用 |
+| `Ctrl+Shift+8` / `Ctrl+Shift+7` | 无序列表 / 有序列表 |
+| `Ctrl+Shift+K` | 代码块 |
 | `Ctrl+Z` | 脑图：撤销上一步拓扑/配色操作 |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | 脑图：重做 |
 | `Enter` | 脑图：编辑选中的卡片 |
@@ -166,11 +176,11 @@ sujian/
 │   ├── main.tsx / App.tsx     入口；按窗口 label 挂载主窗口 / 快捷便签 / 磁贴
 │   ├── types.ts               与 Rust 端结构体对应的共享类型
 │   ├── pages/                 MainWindow、QuickNote、TileNote、TreeTileNote（迷你树磁贴）窗口页面
-│   ├── components/            Titlebar、NoteCard、SettingsPanel、Dialog、Toast、TrashDialog、Icons
+│   ├── components/            Titlebar、NoteCard、SettingsPanel、FormatBar、Dialog、Toast、TrashDialog、Icons
 │   ├── features/
 │   │   ├── notes/             Tauri 命令封装、工具函数、保存合并、串行保存队列、拖到桌面
 │   │   ├── images/            插入图片（选图/粘贴）、原生文件拖放
-│   │   ├── editor/            CodeMirror 6 即时预览编辑器（懒加载）
+│   │   ├── editor/            CodeMirror 6 即时预览编辑器（懒加载）与 Markdown 格式命令纯函数 format.ts
 │   │   ├── markdown/          预览渲染、图片路径解析
 │   │   ├── board/             脑图画布（懒加载）：layout 纯计算、BoardWorkspace、EdgeLayer、BoardCard、EditorOverlay、useBoardState、useViewport、api、types、board.css
 │   │   ├── groups/            分组命令封装
