@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import type { NoteMeta } from "../../types";
 import { displayTitle } from "../notes/noteUtils";
@@ -35,6 +35,22 @@ export interface BoardCardProps {
 export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
   const { note, node, color, selected, editing, lod, hasChildren, dropTarget, dragging, linking } = props;
   const title = displayTitle(note);
+  const headings = note.headings ?? [];
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [overflowPreview, setOverflowPreview] = useState<string | null>(null);
+  const showHeadings = headings.length > 0 && overflowPreview === note.preview;
+
+  // 摘要被 4 行截断时改用标题大纲（标题均为单行省略，最多 3 条）
+  useLayoutEffect(() => {
+    if (lod) {
+      setOverflowPreview(null);
+      return;
+    }
+    const el = bodyRef.current;
+    if (!el) return;
+    const overflow = el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+    setOverflowPreview(overflow ? note.preview : null);
+  }, [lod, note.preview, headings.length]);
   const style: CSSProperties = {
     width: CARD_W,
     height: CARD_H,
@@ -92,7 +108,23 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
       </div>
       {!lod && (
         <>
-          <div className="board-card-body">{note.preview || "（空白便签）"}</div>
+          {showHeadings ? (
+            <div className="board-card-headings" title="内容较长，显示标题大纲">
+              {headings.slice(0, 3).map((heading, index) => (
+                <div
+                  key={`${index}-${heading.text}`}
+                  className={`board-card-heading level-${Math.min(Math.max(heading.level, 1), 6)}`}
+                >
+                  <span className="board-card-heading-mark">{"#".repeat(Math.min(Math.max(heading.level, 1), 6))}</span>
+                  <span className="board-card-heading-text">{heading.text}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="board-card-body" ref={bodyRef}>
+              {note.preview || "（空白便签）"}
+            </div>
+          )}
           <div className="board-card-foot">
             {note.tags.slice(0, 2).map((tag) => (
               <span key={tag} className="board-card-tag">

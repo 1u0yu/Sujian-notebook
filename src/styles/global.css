@@ -369,6 +369,13 @@ button:focus-visible {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
+.btn.primary:disabled,
+.btn.primary:disabled:hover {
+  background: var(--bg-track);
+  border-color: var(--border);
+  color: var(--text-secondary);
+  opacity: 1;
+}
 .btn.danger {
   background: var(--danger);
   border-color: var(--danger);
@@ -572,13 +579,9 @@ button:focus-visible {
   padding-top: 12px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: space-around;
+  gap: 4px;
   border-top: 1px solid var(--border);
-}
-.sidebar-footer .version-label {
-  font-size: 11px;
-  color: var(--text-muted);
-  padding-left: 4px;
 }
 
 /* ---- 便签列表 ---- */
@@ -990,7 +993,9 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  margin-bottom: 10px;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto 10px;
 }
 .cm-editor-host {
   flex: 1;
@@ -1033,12 +1038,14 @@ button:focus-visible {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  width: 100%;
+  max-width: 1000px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-input);
-  padding: 18px 22px;
+  padding: 24px 28px;
   user-select: text;
-  margin-bottom: 10px;
+  margin: 0 auto 10px;
 }
 .editor-footer {
   display: flex;
@@ -1147,6 +1154,70 @@ button:focus-visible {
 .markdown-body blockquote p {
   margin: 0.4em 0;
 }
+/* GitHub / Typora 风格提示块：> [!NOTE] / [!TIP] / [!IMPORTANT] / [!WARNING] / [!CAUTION] */
+.markdown-body blockquote.callout {
+  --callout-color: var(--accent);
+  --callout-bg: var(--accent-soft);
+  margin: 0.9em 0;
+  padding: 0.55em 1em 0.65em;
+  border-left: 3px solid var(--callout-color);
+  background: var(--callout-bg);
+  color: var(--text);
+}
+.markdown-body blockquote.callout::before {
+  display: block;
+  margin-bottom: 0.2em;
+  font-size: 0.86em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--callout-color);
+}
+.markdown-body blockquote.callout p {
+  margin: 0.3em 0;
+}
+.markdown-body blockquote.callout-note::before {
+  content: "注意";
+}
+.markdown-body blockquote.callout-tip {
+  --callout-color: #16a34a;
+  --callout-bg: rgba(22, 163, 74, 0.1);
+}
+.markdown-body blockquote.callout-tip::before {
+  content: "提示";
+}
+.markdown-body blockquote.callout-important {
+  --callout-color: #7c3aed;
+  --callout-bg: rgba(124, 58, 237, 0.1);
+}
+.markdown-body blockquote.callout-important::before {
+  content: "重要";
+}
+.markdown-body blockquote.callout-warning {
+  --callout-color: #d97706;
+  --callout-bg: rgba(217, 119, 6, 0.12);
+}
+.markdown-body blockquote.callout-warning::before {
+  content: "警告";
+}
+.markdown-body blockquote.callout-caution {
+  --callout-color: #dc2626;
+  --callout-bg: rgba(220, 38, 38, 0.1);
+}
+.markdown-body blockquote.callout-caution::before {
+  content: "小心";
+}
+[data-theme="dark"] .markdown-body blockquote.callout-tip {
+  --callout-color: #4ade80;
+}
+[data-theme="dark"] .markdown-body blockquote.callout-important {
+  --callout-color: #a78bfa;
+}
+[data-theme="dark"] .markdown-body blockquote.callout-warning {
+  --callout-color: #fbbf24;
+}
+[data-theme="dark"] .markdown-body blockquote.callout-caution {
+  --callout-color: #f87171;
+}
 .markdown-body code {
   font-family: var(--font-mono);
   font-size: 0.9em;
@@ -1190,9 +1261,11 @@ button:focus-visible {
 }
 .markdown-body img {
   max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   display: block;
-  margin: 6px 0;
+  margin: 10px 0;
 }
 .markdown-body strong {
   font-weight: 700;
@@ -1989,12 +2062,11 @@ button:focus-visible {
   cursor: pointer;
 }
 .cm-image-embed img {
-  max-width: min(100%, 520px);
-  max-height: 380px;
+  max-width: 100%;
+  height: auto;
   border-radius: 8px;
   border: 1px solid var(--border);
   display: block;
-  object-fit: contain;
   background: var(--bg-sidebar);
 }
 .cm-image-embed-path {
@@ -2015,12 +2087,49 @@ button:focus-visible {
 
 /* 即时预览（Typora 式）：非光标行隐藏 Markdown 标记后的排版效果 */
 .cm-editor .cm-line.cm-quote-line {
-  border-left: 3px solid var(--accent);
-  background: var(--accent-soft);
+  border-left: 3px solid var(--callout-color, var(--accent));
+  background: var(--callout-bg, var(--accent-soft));
   color: var(--text-secondary);
   padding-left: 12px;
   padding-right: 10px;
   border-radius: 0 6px 6px 0;
+}
+.cm-editor .cm-line.cm-callout-tip {
+  --callout-color: #16a34a;
+  --callout-bg: rgba(22, 163, 74, 0.1);
+}
+.cm-editor .cm-line.cm-callout-important {
+  --callout-color: #7c3aed;
+  --callout-bg: rgba(124, 58, 237, 0.1);
+}
+.cm-editor .cm-line.cm-callout-warning {
+  --callout-color: #d97706;
+  --callout-bg: rgba(217, 119, 6, 0.12);
+}
+.cm-editor .cm-line.cm-callout-caution {
+  --callout-color: #dc2626;
+  --callout-bg: rgba(220, 38, 38, 0.1);
+}
+[data-theme="dark"] .cm-editor .cm-line.cm-callout-tip {
+  --callout-color: #4ade80;
+}
+[data-theme="dark"] .cm-editor .cm-line.cm-callout-important {
+  --callout-color: #a78bfa;
+}
+[data-theme="dark"] .cm-editor .cm-line.cm-callout-warning {
+  --callout-color: #fbbf24;
+}
+[data-theme="dark"] .cm-editor .cm-line.cm-callout-caution {
+  --callout-color: #f87171;
+}
+.cm-callout-badge {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--callout-color, var(--accent));
 }
 .cm-editor .cm-line.cm-codeblock-line {
   background: var(--code-bg);
@@ -2226,22 +2335,10 @@ button:focus-visible {
   flex-shrink: 0;
 }
 .file-back-btn {
-  display: inline-flex;
-  align-items: center;
+  height: 30px;
+  padding: 0 11px 0 8px;
   gap: 4px;
-  height: 28px;
-  padding: 0 10px 0 7px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-input);
-  font-size: 12px;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-  transition: background-color 0.14s ease, color 0.14s ease;
-}
-.file-back-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
+  font-size: 12.5px;
 }
 .file-doc-meta {
   flex: 1;
@@ -2282,15 +2379,26 @@ button:focus-visible {
 }
 .file-doc-header .mode-switch {
   margin-right: 0;
+  padding: 2px;
   flex-shrink: 0;
+}
+.file-doc-header .mode-switch button {
+  height: 24px;
+  padding: 0 9px;
 }
 .file-doc-header .btn,
 .file-doc-header .icon-btn {
   flex-shrink: 0;
 }
 .file-save-btn {
-  height: 28px;
+  height: 30px;
   padding: 0 14px;
+  font-size: 12.5px;
+}
+.file-import-btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
 }
 .file-banner {
   display: flex;

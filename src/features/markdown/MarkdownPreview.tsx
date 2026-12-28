@@ -1,4 +1,5 @@
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Root, RootContent } from "mdast";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -23,6 +24,7 @@ const sanitizeSchema = {
     ...defaultSchema.attributes,
     input: ["type", "checked", "disabled"],
     code: [...(defaultSchema.attributes?.code ?? []), "className"],
+    blockquote: [...(defaultSchema.attributes?.blockquote ?? []), "className"],
     img: ["src", "alt", "title", "width", "height"],
     a: ["href", "title"],
     th: ["align"],
@@ -30,6 +32,49 @@ const sanitizeSchema = {
   },
   protocols: { ...defaultSchema.protocols, src: ["http", "https", "data", "asset", "https"] },
 };
+
+const CALLOUT_PATTERN = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
+
+/** 把 GitHub / Typora 风格的 `> [!NOTE]` 提示块转换为带类型样式的 blockquote。 */
+function remarkCallouts() {
+  return (tree: Root) => {
+    const visit = (node: Root | RootContent) => {
+      if (node.type === "blockquote" && node.children.length > 0) {
+        const first = node.children[0];
+        if (first.type === "paragraph" && first.children.length > 0) {
+          const head = first.children[0];
+          if (head.type === "text") {
+            const match = CALLOUT_PATTERN.exec(head.value);
+            if (match) {
+              const kind = match[1].toLowerCase();
+              head.value = head.value.slice(match[0].length);
+              if (!head.value) first.children.shift();
+              while (first.children.length > 0) {
+                const next = first.children[0];
+                if (next.type === "break" || (next.type === "text" && next.value.trim() === "")) {
+                  first.children.shift();
+                } else {
+                  break;
+                }
+              }
+              node.data = {
+                ...node.data,
+                hProperties: {
+                  ...(node.data?.hProperties ?? {}),
+                  className: ["callout", `callout-${kind}`],
+                },
+              };
+            }
+          }
+        }
+      }
+      if ("children" in node) {
+        for (const child of node.children) visit(child);
+      }
+    };
+    visit(tree);
+  };
+}
 
 interface MarkdownPreviewProps {
   content: string;
@@ -201,7 +246,7 @@ export default function MarkdownPreview({ content, dataDir, baseDir, className }
   return (
     <div ref={containerRef} className={`markdown-body${className ? ` ${className}` : ""}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
+        remarkPlugins={[remarkGfm, remarkMath, remarkCallouts]}
         rehypePlugins={[[rehypeSanitize, sanitizeSchema], rehypeKatex]}
         components={components}
       >

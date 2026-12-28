@@ -203,6 +203,14 @@ fn copy_dir_recursive(from: &Path, to: &Path) -> Result<(), AppError> {
     Ok(())
 }
 
+/// 便签正文中的 Markdown 标题（脑图卡片摘要放不下时展示标题大纲）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteHeading {
+    pub level: u8,
+    pub text: String,
+}
+
 /// 列表接口返回的便签元数据（不含正文）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -218,6 +226,9 @@ pub struct NoteMeta {
     /// 所属分组 id；None / 缺省表示未分组（旧数据向后兼容）
     #[serde(default)]
     pub group_id: Option<String>,
+    /// 正文标题列表（最多 12 条，供脑图卡片在摘要溢出时展示）
+    #[serde(default)]
+    pub headings: Vec<NoteHeading>,
 }
 
 /// 完整便签。
@@ -263,6 +274,7 @@ impl Note {
             preview: make_preview(&self.content),
             word_count: count_words(&self.content),
             group_id: self.group_id.clone(),
+            headings: extract_headings(&self.content),
         }
     }
 }
@@ -293,6 +305,62 @@ pub fn now_ms() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+const HEADINGS_LIMIT: usize = 12;
+
+fn fence_marker(trimmed: &str) -> Option<(char, usize)> {
+    for ch in ['`', '~'] {
+        let count = trimmed.chars().take_while(|&c| c == ch).count();
+        if count >= 3 {
+            return Some((ch, count));
+        }
+    }
+    None
+}
+
+/// 提取正文中的 ATX 标题（忽略围栏代码块），清理行内标记并限制条数。
+pub fn extract_headings(content: &str) -> Vec<NoteHeading> {
+    let mut headings = Vec::new();
+    let mut fence: Option<(char, usize)> = None;
+    for line in content.lines() {
+        let trimmed = line.trim_start();
+        if let Some((ch, count)) = fence {
+            if trimmed.starts_with(&ch.to_string().repeat(count)) {
+                fence = None;
+            }
+            continue;
+        }
+        if let Some(marker) = fence_marker(trimmed) {
+            fence = Some(marker);
+            continue;
+        }
+        let level = trimmed.chars().take_while(|&c| c == '#').count();
+        if level == 0 || level > 6 {
+            continue;
+        }
+        let rest = &trimmed[level..];
+        if !rest.is_empty() && !rest.starts_with([' ', '\t']) {
+            continue;
+        }
+        let raw = rest.trim().trim_end_matches('#').trim();
+        if raw.is_empty() {
+            continue;
+        }
+        let text = strip_inline_markdown(raw);
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if text.is_empty() {
+            continue;
+        }
+        headings.push(NoteHeading {
+            level: level as u8,
+            text,
+        });
+        if headings.len() >= HEADINGS_LIMIT {
+            break;
+        }
+    }
+    headings
 }
 
 /// 生成列表摘要：去掉 Markdown 图片/链接语法与常见标记，压缩空白后截断。
@@ -1278,6 +1346,54 @@ mod tests {
         assert!(preview.contains("第一项"));
         let long = "字".repeat(300);
         assert!(make_preview(&long).chars().count() <= PREVIEW_LIMIT + 1);
+    }
+
+    #[test]
+    fn extracts_headings_skipping_code_and_markup() {
+        let content = "# 一级 **标题**\n\n```md\n# 代码里的标题\n```\n\n## 二级 [链接](https://x) `代码`\n### 三级 ###\n####### 不是标题\n正文\n#不是标题\n";
+        let headings = extract_headings(content);
+        assert_eq!(
+            headings,
+            vec![
+                NoteHeading {
+                    level: 1,
+                    text: "一级 标题".into()
+                },
+                NoteHeading {
+                    level: 2,
+                    text: "二级 链接 代码".into()
+                },
+                NoteHeading {
+                    level: 3,
+                    text: "三级".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn meta_includes_headings() {
+        let (store, dir) = temp_store("meta-headings");
+        let note = store.create().unwrap();
+        store
+            .save(
+                &note.id,
+                NotePatch {
+                    content: Some("# 标题\n\n## 小节\n内容".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let meta = store
+            .list()
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id == note.id)
+            .unwrap();
+        assert_eq!(meta.headings.len(), 2);
+        assert_eq!(meta.headings[0].text, "标题");
+        assert_eq!(meta.headings[1].level, 2);
+        fs::remove_dir_all(dir).ok();
     }
 
     #[test]

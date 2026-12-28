@@ -1,5 +1,10 @@
 /** 与 Rust 端结构体一一对应的共享类型。 */
 
+export interface NoteHeading {
+  level: number;
+  text: string;
+}
+
 export interface NoteMeta {
   id: string;
   title: string;
@@ -11,6 +16,8 @@ export interface NoteMeta {
   wordCount: number;
   /** 所属分组 id；null/undefined 表示未分组 */
   groupId?: string | null;
+  /** 正文标题列表（脑图卡片摘要放不下时展示） */
+  headings?: NoteHeading[];
 }
 
 export interface Group {

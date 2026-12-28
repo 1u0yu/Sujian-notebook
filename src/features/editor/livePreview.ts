@@ -82,6 +82,38 @@ class HrWidget extends WidgetType {
   }
 }
 
+class CalloutBadgeWidget extends WidgetType {
+  constructor(readonly kind: string) {
+    super();
+  }
+  eq(other: CalloutBadgeWidget): boolean {
+    return other.kind === this.kind;
+  }
+  toDOM(view: EditorView): HTMLElement {
+    const span = document.createElement("span");
+    span.className = "cm-callout-badge";
+    span.textContent = CALLOUT_LABELS[this.kind] ?? this.kind;
+    span.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      const pos = view.posAtDOM(span);
+      view.dispatch({ selection: { anchor: pos } });
+      view.focus();
+    });
+    return span;
+  }
+  ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+const CALLOUT_LABELS: Record<string, string> = {
+  note: "注意",
+  tip: "提示",
+  important: "重要",
+  warning: "警告",
+  caution: "小心",
+};
+
 class MathWidget extends WidgetType {
   constructor(
     readonly tex: string,
@@ -230,8 +262,19 @@ function buildDecorations(view: EditorView): DecorationSet {
           if (firstTime(name, node.from, node.to)) {
             const firstLine = doc.lineAt(node.from).number;
             const lastLine = doc.lineAt(Math.max(node.from, node.to - 1)).number;
+            const marker = /\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i.exec(doc.line(firstLine).text);
+            const kind = marker ? marker[1].toLowerCase() : null;
             for (let n = firstLine; n <= lastLine; n++) {
-              addLineClass(doc.line(n).from, "cm-quote-line");
+              const line = doc.line(n);
+              addLineClass(line.from, "cm-quote-line");
+              if (kind) addLineClass(line.from, `cm-callout-${kind}`);
+            }
+            if (marker && kind && !active.has(firstLine)) {
+              const line = doc.line(firstLine);
+              const from = line.from + marker.index;
+              let to = from + marker[0].length;
+              if (to < line.to && doc.sliceString(to, to + 1) === " ") to += 1;
+              addReplace(from, to, Decoration.replace({ widget: new CalloutBadgeWidget(kind) }));
             }
           }
           return;

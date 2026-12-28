@@ -1148,7 +1148,6 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
             <button className="icon-btn" title="回收站" onClick={() => setShowTrash(true)}>
               <IconTrash size={16} />
             </button>
-            <span className="version-label">素笺 v0.1</span>
             <button className="icon-btn" title="设置" onClick={() => setShowSettings(true)}>
               <IconSettings size={16} />
             </button>

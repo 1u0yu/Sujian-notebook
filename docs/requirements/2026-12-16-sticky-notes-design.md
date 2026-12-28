@@ -332,3 +332,13 @@ sujian/
 5. **图片与样式**：`resolveImageSrc(src, dataDir, convertFileSrc, baseDir?)` 支持 `baseDir`（相对路径与盘符绝对路径按文件目录解析，协议 URL 保持原样），`MarkdownEditor` 通过 `baseDirFacet / baseDirCompartment` 传入并响应 prop 变化，`MarkdownPreview` / `MarkdownPreviewLazy` 透传 `baseDir`；`Icons.tsx` 新增 `IconFile`；`global.css` 新增 `.file-doc`、`.file-doc-header`、`.file-back-btn`、`.file-banner`、`.file-doc-titlebar`、最近文件菜单等样式，沿用主题变量。
 6. **浏览器实测**（临时 Vite 配置别名 mock Tauri 命令/事件/对话框/窗口，挂载真实 `MainWindow`；测试后已删除 harness）：打开菜单与最近记录、`Ctrl+O`、打开 UTF-8 CRLF 与 GBK LF 文件、编辑后 `Ctrl+S` 保存（编码/换行保留）、外部修改提示条与重新载入、冲突覆盖确认、预览端相对图片解析为文件目录 asset URL、导入为便签并归组、未保存退出/切换三按钮弹窗与取消恢复标题栏、放弃修改后切换、`flush-notes` 保存、缺失文件报错返回便签均通过。
 7. **测试状态**：`vitest` 14 个文件 111 项通过（新增 `recent.test.ts` 2 项、`imageSrc.test.ts` 2 项）；`tsc --noEmit` 与 `vite build` 通过；`cargo test --lib` 58 项、`cargo clippy --all-targets -- -D warnings` 与 `cargo fmt --check` 通过。安装包的文件关联注册与真实系统双击打开尚未在 Windows 桌面环境验证。
+
+## 22. 迭代记录（2026-12-28）：文件打开器界面适配与脑图卡片大纲
+
+1. **头部与侧栏小修**：外部文档头部「返回便签」改为与「导入为便签」一致的 `.btn` 透明描边按钮；返回便签、编辑/预览切换、保存、大纲与导入统一为 30px 高度；侧栏底部移除「素笺 v0.1」版本文字，四个功能图标改为 `space-around` 均匀分布。
+2. **保存按钮对比度**：`.btn.primary:disabled` 不再使用半透明（`opacity: 0.45`）导致白字淡蓝难辨，改为 `--bg-track` 轨道底 + `--border` 描边 + `--text-secondary` 文字且保持不透明；可点击时仍为主题色主按钮。
+3. **文档自适应**：`.content-editor` 与 `.content-preview` 统一 `max-width: 1000px` 居中，宽窗口下正文不再横跨整屏；预览卡片内边距调整为 `24px 28px`；编辑态 `.cm-image-embed img` 取消 `max-width: min(100%, 520px); max-height: 380px` 限制，改为 `max-width: 100%; height: auto`，2060×1457 的示例原理图在 1000px 内容列中按列宽显示为约 957px；预览 `.markdown-body img` 同样等比自适应并加 1px 描边。
+4. **提示块**：`MarkdownPreview` 新增 `remarkCallouts` 插件识别 `> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]`，移除标记并给 `blockquote` 添加 `callout callout-<kind>` 类（`sanitizeSchema` 允许 `blockquote` 的 `className`），CSS 用 `::before` 显示「注意/提示/重要/警告/小心」与对应配色（深色模式单独调亮）；编辑态 `livePreview.ts` 新增 `CalloutBadgeWidget`，非活动行把 `[!NOTE]` 等替换为同色系标签，整段引用行按类型着色。
+5. **脑图卡片标题大纲**：`store.rs` 新增 `NoteHeading { level, text }` 与 `extract_headings`（ATX 标题、忽略围栏代码块、清理行内标记、最多 12 条），`NoteMeta` 增加 `headings` 字段（2 项单测：`extracts_headings_skipping_code_and_markup`、`meta_includes_headings`）；前端 `types.ts` 同步 `NoteHeading` / `headings`；`BoardCard` 用 `useLayoutEffect` 比较 `.board-card-body` 的 `scrollHeight/clientHeight` 判定摘要是否被 4 行截断，溢出且存在标题时改为显示最多 3 条单行省略的标题大纲（带 `#` 级别标记与层级缩进），短便签仍显示摘要。
+6. **浏览器实测**（临时 Vite harness + 真实示例笔记与图片，测试后已清理）：1000px 内容列居中；编辑态与预览态原理图分别约 957px / 935px 宽且完整自适应；保存按钮禁用态为中性可读样式；预览提示块显示「注意」标题与蓝色左边框，编辑态显示「注意」徽标；脑图长便签卡片显示 3 条标题大纲且无溢出，短便签卡片仍显示摘要。
+7. **测试状态**：`vitest` 14 个文件 111 项通过；`tsc --noEmit` 与 `vite build` 通过；`cargo test --lib` 60 项通过，`cargo clippy --all-targets -- -D warnings` 与 `cargo fmt --check` 通过。

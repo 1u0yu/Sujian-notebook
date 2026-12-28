@@ -341,7 +341,7 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
   return (
     <div className="file-doc">
       <div className="file-doc-header">
-        <button type="button" className="file-back-btn" onClick={requestExit} title="返回便签列表">
+        <button type="button" className="btn file-back-btn" onClick={requestExit} title="返回便签列表">
           <IconChevron size={13} style={{ transform: "rotate(180deg)" }} />
           返回便签
         </button>
@@ -397,7 +397,7 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
         </button>
         <button
           type="button"
-          className="btn"
+          className="btn file-import-btn"
           disabled={!doc || importing}
           onClick={() => void handleImport()}
           title="把当前文件复制并导入到便签库"

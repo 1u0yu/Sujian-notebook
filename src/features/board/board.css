@@ -189,6 +189,52 @@
   -webkit-box-orient: vertical;
   word-break: break-word;
 }
+.board-card-headings {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 12px 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.board-card-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.board-card-heading.level-1 {
+  color: var(--text);
+  font-weight: 600;
+}
+.board-card-heading.level-2 {
+  padding-left: 4px;
+}
+.board-card-heading.level-3 {
+  padding-left: 8px;
+}
+.board-card-heading.level-4,
+.board-card-heading.level-5,
+.board-card-heading.level-6 {
+  padding-left: 12px;
+}
+.board-card-heading-mark {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  opacity: 0.8;
+}
+.board-card-heading-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .board-card-foot {
   display: flex;
   align-items: center;
