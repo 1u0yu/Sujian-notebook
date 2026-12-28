@@ -1,9 +1,15 @@
-import type { AccentOption, ThemeOption } from "../../types";
+import type { AccentOption, BackgroundOption, Settings, ThemeOption } from "../../types";
 
 const THEME_KEY = "sujian-theme";
 const ACCENT_KEY = "sujian-accent";
+const BACKGROUND_KEY = "sujian-bg";
+const BACKGROUND_FROM_KEY = "sujian-bg-from";
+const BACKGROUND_TO_KEY = "sujian-bg-to";
 
 export const DEFAULT_ACCENT: AccentOption = "blue";
+export const DEFAULT_BACKGROUND: BackgroundOption = "cloud";
+export const DEFAULT_CUSTOM_BG_FROM = "#e8f0fb";
+export const DEFAULT_CUSTOM_BG_TO = "#f3e8ff";
 
 /** 主题色选项；color 用于设置面板里的色点预览（取浅色模式下的强调色）。 */
 export const ACCENT_OPTIONS: { value: AccentOption; label: string; color: string }[] = [
@@ -20,6 +26,62 @@ const ACCENT_VALUES = new Set<string>(ACCENT_OPTIONS.map((option) => option.valu
 /** 把来自设置文件 / 本地存储的任意值规整为合法的主题色。 */
 export function resolveAccent(value: string | null | undefined): AccentOption {
   return value && ACCENT_VALUES.has(value) ? (value as AccentOption) : DEFAULT_ACCENT;
+}
+
+/** 背景主题选项；preview 用于设置面板里的色块预览（浅色模式取值）。 */
+export const BACKGROUND_OPTIONS: { value: BackgroundOption; label: string; preview: string }[] = [
+  { value: "cloud", label: "云白", preview: "linear-gradient(160deg, #f5f7fb 0%, #edf1f7 100%)" },
+  { value: "warm", label: "暖沙", preview: "linear-gradient(160deg, #fdf7ee 0%, #f6eee2 100%)" },
+  { value: "mist", label: "雾蓝", preview: "linear-gradient(160deg, #e9f1fc 0%, #dce8f8 100%)" },
+  { value: "mint", label: "薄荷", preview: "linear-gradient(160deg, #e7f7f1 0%, #d9f1ea 100%)" },
+  { value: "blush", label: "樱粉", preview: "linear-gradient(160deg, #fdeef4 0%, #f9e0ea 100%)" },
+  { value: "lavender", label: "暮紫", preview: "linear-gradient(160deg, #f2edfd 0%, #e7dffa 100%)" },
+  { value: "sunrise", label: "日出渐变", preview: "linear-gradient(135deg, #ffe9d6 0%, #ffdbe4 52%, #e9ddff 100%)" },
+  { value: "aurora", label: "极光渐变", preview: "linear-gradient(135deg, #dff7f0 0%, #dbe9ff 50%, #ecdfff 100%)" },
+  { value: "coast", label: "海岸渐变", preview: "linear-gradient(135deg, #e6f6ff 0%, #e8f0ff 50%, #f3ebff 100%)" },
+  { value: "custom", label: "自定义", preview: "linear-gradient(135deg, #e8f0fb 0%, #f3e8ff 100%)" },
+];
+
+const BACKGROUND_VALUES = new Set<string>(BACKGROUND_OPTIONS.map((option) => option.value));
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/;
+
+/** 把来自设置文件 / 本地存储的任意值规整为合法的背景主题。 */
+export function resolveBackground(value: string | null | undefined): BackgroundOption {
+  return value && BACKGROUND_VALUES.has(value) ? (value as BackgroundOption) : DEFAULT_BACKGROUND;
+}
+
+/** 把颜色规整为小写 #rrggbb；缺失或非法时回落到 fallback。 */
+export function resolveHexColor(value: string | null | undefined, fallback: string): string {
+  const normalized = value?.trim().toLowerCase() ?? "";
+  return HEX_COLOR_RE.test(normalized) ? normalized : fallback;
+}
+
+/** 起止色相同 → 纯色；不同 → 135° 斜向渐变。 */
+export function buildCustomBackground(from: string, to: string): string {
+  return from === to ? from : `linear-gradient(135deg, ${from} 0%, ${to} 100%)`;
+}
+
+/** 应用背景主题：预设写入 data-bg，自定义起止色写入 --custom-bg，并缓存到 localStorage 供首帧读取。 */
+export function applyBackground(
+  settings: Pick<Settings, "background" | "customBackgroundFrom" | "customBackgroundTo">,
+): void {
+  const root = document.documentElement;
+  const background = resolveBackground(settings.background);
+  const from = resolveHexColor(settings.customBackgroundFrom, DEFAULT_CUSTOM_BG_FROM);
+  const to = resolveHexColor(settings.customBackgroundTo, DEFAULT_CUSTOM_BG_TO);
+  if (root.getAttribute("data-bg") !== background) {
+    root.classList.add("theme-transition");
+    root.setAttribute("data-bg", background);
+    window.setTimeout(() => root.classList.remove("theme-transition"), 260);
+  }
+  root.style.setProperty("--custom-bg", buildCustomBackground(from, to));
+  try {
+    localStorage.setItem(BACKGROUND_KEY, background);
+    localStorage.setItem(BACKGROUND_FROM_KEY, from);
+    localStorage.setItem(BACKGROUND_TO_KEY, to);
+  } catch {
+    // 忽略存储失败
+  }
 }
 
 function systemPrefersDark(): boolean {

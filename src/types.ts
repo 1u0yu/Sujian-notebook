@@ -42,9 +42,27 @@ export type ThemeOption = "system" | "light" | "dark";
 /** 主题色（强调色）预设，与 global.css 中的 data-accent 配色一一对应。 */
 export type AccentOption = "blue" | "violet" | "teal" | "rose" | "amber" | "green";
 
+/** 背景主题预设；"custom" 使用自定义起止色（相同则为纯色，不同则生成斜向渐变）。 */
+export type BackgroundOption =
+  | "cloud"
+  | "warm"
+  | "mist"
+  | "mint"
+  | "blush"
+  | "lavender"
+  | "sunrise"
+  | "aurora"
+  | "coast"
+  | "custom";
+
 export interface Settings {
   theme: ThemeOption;
   accent: AccentOption;
+  background: BackgroundOption;
+  /** 自定义背景起始色 #rrggbb */
+  customBackgroundFrom?: string | null;
+  /** 自定义背景结束色 #rrggbb */
+  customBackgroundTo?: string | null;
   shortcut: string;
   closeToTray: boolean;
   /** 启动时是否自动生成整库备份（每天最多一次，保留最近 5 份） */

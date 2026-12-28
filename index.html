@@ -13,6 +13,19 @@
         var a = localStorage.getItem("sujian-accent") || "blue";
         var allowed = { blue: 1, violet: 1, teal: 1, rose: 1, amber: 1, green: 1 };
         document.documentElement.setAttribute("data-accent", allowed[a] ? a : "blue");
+        var b = localStorage.getItem("sujian-bg") || "cloud";
+        var bgAllowed = { cloud: 1, warm: 1, mist: 1, mint: 1, blush: 1, lavender: 1, sunrise: 1, aurora: 1, coast: 1, custom: 1 };
+        if (!bgAllowed[b]) b = "cloud";
+        document.documentElement.setAttribute("data-bg", b);
+        var hex = /^#[0-9a-fA-F]{6}$/;
+        var from = localStorage.getItem("sujian-bg-from");
+        var to = localStorage.getItem("sujian-bg-to");
+        from = hex.test(from || "") ? from : "#e8f0fb";
+        to = hex.test(to || "") ? to : "#f3e8ff";
+        document.documentElement.style.setProperty(
+          "--custom-bg",
+          from === to ? from : "linear-gradient(135deg, " + from + " 0%, " + to + " 100%)"
+        );
       } catch (e) {}
     </script>
   </head>

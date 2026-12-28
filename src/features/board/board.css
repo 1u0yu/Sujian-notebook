@@ -15,7 +15,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  background: var(--bg);
+  background: transparent;
 }
 
 .board-canvas {
@@ -27,7 +27,7 @@
   user-select: none;
   touch-action: none;
   /* 细点阵背景：随视口移动由世界层自身承载的浅色底纹替代（保持视觉简洁） */
-  background-color: var(--bg);
+  background-color: transparent;
   background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 22px 22px;
   contain: strict;
@@ -96,7 +96,7 @@
   border-radius: 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgba(30, 26, 18, 0.05), 0 6px 18px rgba(30, 26, 18, 0.07);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 18px rgba(15, 23, 42, 0.07);
   overflow: visible;
   cursor: default;
   contain: layout style;
@@ -105,11 +105,11 @@
 }
 .board-card:hover {
   border-color: var(--border-strong);
-  box-shadow: 0 2px 4px rgba(30, 26, 18, 0.06), 0 10px 26px rgba(30, 26, 18, 0.1);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06), 0 10px 26px rgba(15, 23, 42, 0.1);
 }
 .board-card.selected {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft), 0 8px 22px rgba(30, 26, 18, 0.12);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 8px 22px rgba(15, 23, 42, 0.12);
 }
 .board-card.editing {
   opacity: 0.25;
@@ -121,7 +121,7 @@
 .board-card.dragging {
   z-index: 20;
   cursor: grabbing;
-  box-shadow: 0 14px 34px rgba(30, 26, 18, 0.2);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.2);
   transition: none;
 }
 
@@ -365,7 +365,7 @@
   border-radius: 999px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  box-shadow: 0 4px 14px rgba(30, 26, 18, 0.08);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
   color: var(--text-muted);
   font-size: 12px;
   white-space: nowrap;
@@ -409,7 +409,7 @@
   background: var(--bg-elevated);
   border: 1px solid var(--accent);
   border-radius: 12px;
-  box-shadow: 0 0 0 3px var(--accent-soft), 0 16px 40px rgba(30, 26, 18, 0.22);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 16px 40px rgba(15, 23, 42, 0.22);
   overflow: hidden;
   cursor: default;
   user-select: text;

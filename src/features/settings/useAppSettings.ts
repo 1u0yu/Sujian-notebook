@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { useToast } from "../../components/Toast";
 import { errorMessage, getDataDir, getDataHealth, getSettings, setSettings } from "../notes/api";
-import { applyAccent, applyTheme, resolveAccent, watchSystemTheme } from "./theme";
+import { applyAccent, applyBackground, applyTheme, resolveAccent, watchSystemTheme } from "./theme";
 import { flushAllWindows } from "./flushRegistry";
 import type { Settings } from "../../types";
 
@@ -30,6 +30,7 @@ export function useAppSettings() {
         setDataDir(dir);
         applyTheme(loaded.theme);
         applyAccent(resolveAccent(loaded.accent));
+        applyBackground(loaded);
       } catch (err) {
         if (!cancelled) toastRef.current.error(errorMessage(err));
       }
@@ -60,6 +61,7 @@ export function useAppSettings() {
           setLocalSettings(event.payload);
           applyTheme(event.payload.theme);
           applyAccent(resolveAccent(event.payload.accent));
+          applyBackground(event.payload);
         });
         if (cancelled) off();
         else unlisten = off;
@@ -153,13 +155,17 @@ export function useAppSettings() {
         return;
       }
     }
-    // 主题 / 主题色先在本地生效，避免等待往返造成闪烁
+    // 主题 / 主题色 / 背景主题先在本地生效，避免等待往返造成闪烁
     const appearanceChanged =
       (patch.theme !== undefined && patch.theme !== current.theme) ||
-      (patch.accent !== undefined && patch.accent !== current.accent);
+      (patch.accent !== undefined && patch.accent !== current.accent) ||
+      (patch.background !== undefined && patch.background !== current.background) ||
+      (patch.customBackgroundFrom !== undefined && patch.customBackgroundFrom !== current.customBackgroundFrom) ||
+      (patch.customBackgroundTo !== undefined && patch.customBackgroundTo !== current.customBackgroundTo);
     if (appearanceChanged) {
       applyTheme(next.theme);
       applyAccent(resolveAccent(next.accent));
+      applyBackground(next);
       setLocalSettings(next);
     }
     try {
@@ -167,11 +173,13 @@ export function useAppSettings() {
       setLocalSettings(saved);
       applyTheme(saved.theme);
       applyAccent(resolveAccent(saved.accent));
+      applyBackground(saved);
     } catch (err) {
       // 保存失败（如快捷键被其他程序占用）：回退本地状态并提示原因
       setLocalSettings(current);
       applyTheme(current.theme);
       applyAccent(resolveAccent(current.accent));
+      applyBackground(current);
       toastRef.current.error(errorMessage(err));
     }
   }, []);

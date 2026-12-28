@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -6,7 +6,16 @@ import type { BackupManifest, Settings, ThemeOption } from "../types";
 import { errorMessage, getDataDir, getDefaultDataDir } from "../features/notes/api";
 import { exportBackup, getBackupDir, inspectBackup, restoreBackup } from "../features/backup/api";
 import { defaultBackupFileName, formatBackupSize } from "../features/backup/backupUtils";
-import { ACCENT_OPTIONS, resolveAccent } from "../features/settings/theme";
+import {
+  ACCENT_OPTIONS,
+  BACKGROUND_OPTIONS,
+  DEFAULT_CUSTOM_BG_FROM,
+  DEFAULT_CUSTOM_BG_TO,
+  buildCustomBackground,
+  resolveAccent,
+  resolveBackground,
+  resolveHexColor,
+} from "../features/settings/theme";
 import { eventToShortcut, MODIFIER_KEYS, modifierLabels } from "../features/settings/shortcut";
 import { ConfirmDialog } from "./Dialog";
 import { useToast } from "./Toast";
@@ -35,11 +44,26 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
   const [backupDir, setBackupDir] = useState("");
   const [backupBusy, setBackupBusy] = useState<"export" | "restore" | null>(null);
   const [pendingRestore, setPendingRestore] = useState<{ path: string; manifest: BackupManifest } | null>(null);
+  const [customFrom, setCustomFrom] = useState(DEFAULT_CUSTOM_BG_FROM);
+  const [customTo, setCustomTo] = useState(DEFAULT_CUSTOM_BG_TO);
+  const bgTimerRef = useRef<number | null>(null);
   const toast = useToast();
 
   useEffect(() => {
     setShortcutDraft(settings?.shortcut ?? "");
   }, [settings?.shortcut]);
+
+  useEffect(() => {
+    setCustomFrom(resolveHexColor(settings?.customBackgroundFrom, DEFAULT_CUSTOM_BG_FROM));
+    setCustomTo(resolveHexColor(settings?.customBackgroundTo, DEFAULT_CUSTOM_BG_TO));
+  }, [settings?.customBackgroundFrom, settings?.customBackgroundTo]);
+
+  useEffect(
+    () => () => {
+      if (bgTimerRef.current !== null) window.clearTimeout(bgTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +100,17 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
 
   const isCustom = !!settings.dataDir;
   const activeAccent = resolveAccent(settings.accent);
+  const activeBackground = resolveBackground(settings.background);
+
+  function scheduleCustomBackground(from: string, to: string) {
+    setCustomFrom(from);
+    setCustomTo(to);
+    if (bgTimerRef.current !== null) window.clearTimeout(bgTimerRef.current);
+    bgTimerRef.current = window.setTimeout(() => {
+      bgTimerRef.current = null;
+      void onUpdate({ background: "custom", customBackgroundFrom: from, customBackgroundTo: to });
+    }, 180);
+  }
 
   async function applyShortcut() {
     if (shortcutBusy) return;
@@ -265,6 +300,66 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
                 );
               })}
             </div>
+          </div>
+
+          <div className="settings-field">
+            <div className="settings-label">背景主题</div>
+            <div className="bg-grid" role="group" aria-label="背景主题">
+              {BACKGROUND_OPTIONS.map(({ value, label, preview }) => {
+                const active = activeBackground === value;
+                const swatchStyle =
+                  value === "custom"
+                    ? { background: buildCustomBackground(customFrom, customTo) }
+                    : { background: preview };
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`bg-option${active ? " active" : ""}`}
+                    aria-pressed={active}
+                    title={label}
+                    onClick={() => void onUpdate({ background: value })}
+                  >
+                    <span className="bg-swatch" style={swatchStyle} />
+                    <span className="bg-option-label">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {activeBackground === "custom" && (
+              <div className="bg-custom">
+                <div className="bg-custom-row">
+                  <label className="bg-color-field">
+                    <span>起始色</span>
+                    <input
+                      type="color"
+                      value={customFrom}
+                      onChange={(e) => scheduleCustomBackground(e.target.value, customTo)}
+                    />
+                    <code>{customFrom}</code>
+                  </label>
+                  <label className="bg-color-field">
+                    <span>结束色</span>
+                    <input
+                      type="color"
+                      value={customTo}
+                      onChange={(e) => scheduleCustomBackground(customFrom, e.target.value)}
+                    />
+                    <code>{customTo}</code>
+                  </label>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => scheduleCustomBackground(DEFAULT_CUSTOM_BG_FROM, DEFAULT_CUSTOM_BG_TO)}
+                  >
+                    恢复默认
+                  </button>
+                </div>
+                <div className="settings-desc">
+                  起止色相同为纯色，不同则生成斜向渐变；建议选择与当前浅色 / 深色主题协调的颜色。
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="settings-field">

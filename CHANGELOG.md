@@ -17,9 +17,16 @@
   - 新增纯函数 `setAllCollapsed`、`cardColor` 自定义色支持与对应单测；后端新增 `NODE_COLORS` 与规范化测试
 - 快捷便签窗口改为透明圆角窗口（14px 圆角）；磁贴与迷你树磁贴同步启用透明背景，使既有 10px 圆角与阴影生效；macOS 开启 `macOSPrivateApi` 以支持透明窗口
 - 新增 Windows 开发启动脚本 `dev.cmd`：自动把 `%USERPROFILE%\.cargo\bin` 加入 PATH，缺少 `node_modules` 时先执行 `npm install`，再运行 `npm run tauri dev` 并透传参数
+- 现代化配色与背景主题：
+  - 刷新默认浅色 / 深色调色板：冷灰蓝中性色替换原本偏黄的暖纸色，侧栏、便签列表等表面改为半透明叠加在应用背景 `--app-bg` 之上，阴影统一为冷色调
+  - 设置 → 外观新增「背景主题」：云白（默认）、暖沙、雾蓝、薄荷、樱粉、暮紫、日出渐变、极光渐变、海岸渐变 9 套预设，每套分别适配浅色 / 深色；选「自定义」可用起始色 / 结束色调配纯色或斜向渐变，带实时预览与恢复默认
+  - `settings.json` 新增 `background / customBackgroundFrom / customBackgroundTo` 字段（非法值规整为默认预设 / 默认起止色）；`index.html` 首帧脚本读取 `sujian-bg` 与自定义色避免闪烁；新增 `theme.test.ts` 背景主题 4 项单测
 
 ### Changed
 - 主窗口标题栏中间区域的空白处现在也可拖动窗口/双击最大化：`.titlebar-center` 空白部分事件穿透到标题栏，仅其中的视图切换控件拦截鼠标事件；修复双击视图切换按钮误触发最大化
+
+### Fixed
+- 快捷便签 / 磁贴右侧缺少轮廓、易与背景混淆：透明窗口四周留出 6px 透明内边距，shell 描边改用更清晰的 `--window-border` 并加投影，圆角、四边边框与阴影不再贴边被裁切
 
 ## [0.1.0] - 2026-12-25
 

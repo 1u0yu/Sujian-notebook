@@ -27,6 +27,39 @@ fn default_true() -> bool {
     true
 }
 
+/// 背景主题预设（与前端 theme.ts 的 BACKGROUND_OPTIONS、index.html 首帧白名单保持一致）
+pub const BACKGROUND_PRESETS: [&str; 9] = [
+    "cloud", "warm", "mist", "mint", "blush", "lavender", "sunrise", "aurora", "coast",
+];
+pub const DEFAULT_BACKGROUND: &str = "cloud";
+pub const DEFAULT_CUSTOM_BG_FROM: &str = "#e8f0fb";
+pub const DEFAULT_CUSTOM_BG_TO: &str = "#f3e8ff";
+
+fn default_background() -> String {
+    DEFAULT_BACKGROUND.into()
+}
+
+fn default_custom_bg_from() -> String {
+    DEFAULT_CUSTOM_BG_FROM.into()
+}
+
+fn default_custom_bg_to() -> String {
+    DEFAULT_CUSTOM_BG_TO.into()
+}
+
+/// 把颜色规整为小写 `#rrggbb`；非法值回落到 fallback。
+fn normalize_hex_color(value: &str, fallback: &str) -> String {
+    let trimmed = value.trim().to_ascii_lowercase();
+    let valid = trimmed.len() == 7
+        && trimmed.starts_with('#')
+        && trimmed[1..].chars().all(|c| c.is_ascii_hexdigit());
+    if valid {
+        trimmed
+    } else {
+        fallback.to_string()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -36,6 +69,15 @@ pub struct Settings {
     /// 主题色（强调色）："blue" | "violet" | "teal" | "rose" | "amber" | "green"
     #[serde(default = "default_accent")]
     pub accent: String,
+    /// 背景主题：预设 id（cloud/warm/mist/mint/blush/lavender/sunrise/aurora/coast）或 "custom"
+    #[serde(default = "default_background")]
+    pub background: String,
+    /// 自定义背景起始色（#rrggbb，仅 background = "custom" 时生效）
+    #[serde(default = "default_custom_bg_from")]
+    pub custom_background_from: String,
+    /// 自定义背景结束色（#rrggbb；与起始色相同则为纯色）
+    #[serde(default = "default_custom_bg_to")]
+    pub custom_background_to: String,
     /// 全局快捷键字符串，例如 "Ctrl+Space"；为空字符串表示不注册。
     #[serde(default = "default_shortcut")]
     pub shortcut: String,
@@ -55,6 +97,9 @@ impl Default for Settings {
         Self {
             theme: default_theme(),
             accent: default_accent(),
+            background: default_background(),
+            custom_background_from: default_custom_bg_from(),
+            custom_background_to: default_custom_bg_to(),
             shortcut: default_shortcut(),
             close_to_tray: true,
             data_dir: None,
@@ -77,9 +122,25 @@ impl Settings {
             .data_dir
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
+        let background = if self.background == "custom"
+            || BACKGROUND_PRESETS.contains(&self.background.as_str())
+        {
+            self.background
+        } else {
+            default_background()
+        };
         Self {
             theme,
             accent,
+            background,
+            custom_background_from: normalize_hex_color(
+                &self.custom_background_from,
+                DEFAULT_CUSTOM_BG_FROM,
+            ),
+            custom_background_to: normalize_hex_color(
+                &self.custom_background_to,
+                DEFAULT_CUSTOM_BG_TO,
+            ),
             shortcut: self.shortcut.trim().to_string(),
             close_to_tray: self.close_to_tray,
             data_dir,
@@ -166,6 +227,9 @@ mod tests {
         assert_eq!(settings, Settings::default());
         assert_eq!(settings.theme, "system");
         assert_eq!(settings.accent, "blue");
+        assert_eq!(settings.background, "cloud");
+        assert_eq!(settings.custom_background_from, "#e8f0fb");
+        assert_eq!(settings.custom_background_to, "#f3e8ff");
         assert_eq!(settings.shortcut, "Ctrl+Space");
         assert!(settings.close_to_tray);
         assert!(settings.auto_backup);
@@ -180,6 +244,9 @@ mod tests {
             &Settings {
                 theme: "neon".into(),
                 accent: "neon".into(),
+                background: "neon".into(),
+                custom_background_from: "  #ABCDEF ".into(),
+                custom_background_to: "not-a-color".into(),
                 shortcut: "  Alt+Space ".into(),
                 close_to_tray: false,
                 data_dir: Some("  ".into()),
@@ -189,6 +256,9 @@ mod tests {
         .unwrap();
         assert_eq!(saved.theme, "system");
         assert_eq!(saved.accent, "blue");
+        assert_eq!(saved.background, "cloud");
+        assert_eq!(saved.custom_background_from, "#abcdef");
+        assert_eq!(saved.custom_background_to, "#f3e8ff");
         assert_eq!(saved.shortcut, "Alt+Space");
         assert!(!saved.close_to_tray);
         assert_eq!(saved.data_dir, None);
