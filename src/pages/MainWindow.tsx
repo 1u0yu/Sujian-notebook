@@ -35,6 +35,8 @@ import { exportFileName, upsertMeta } from "../features/notes/merge";
 import {
   IconAll,
   IconBoard,
+  IconCheck,
+  IconChevron,
   IconClose,
   IconEdit,
   IconEye,
@@ -102,6 +104,8 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
   const [confirmDeleteGroup, setConfirmDeleteGroup] = useState<Group | null>(null);
   const [dragOutId, setDragOutId] = useState<string | null>(null);
   const [noteMenu, setNoteMenu] = useState<{ noteId: string; x: number; y: number; showMove: boolean } | null>(null);
+  // 编辑区「所属分组」下拉：自定义菜单而非原生 select，风格与右键菜单一致
+  const [groupPicker, setGroupPicker] = useState<{ x: number; y: number; width: number } | null>(null);
 
   const editorRef = useRef<MarkdownEditorHandle>(null);
   const notesRef = useRef<NoteMeta[]>([]);
@@ -787,6 +791,24 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     };
   }, [noteMenu]);
 
+  // 所属分组下拉：点击外部 / Esc 关闭（点击触发器本身交给 onClick 切换）
+  useEffect(() => {
+    if (!groupPicker) return;
+    const close = (event: MouseEvent) => {
+      if ((event.target as HTMLElement).closest(".group-picker, .group-menu")) return;
+      setGroupPicker(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setGroupPicker(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [groupPicker]);
+
   // 若当前激活标签被删没了，回到全部
   useEffect(() => {
     if (activeTag && !tags.some((t) => t.tag === activeTag)) setActiveTag(null);
@@ -1008,19 +1030,28 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
                   onBlur={() => void flushSave()}
                 />
                 <div className="tags-row">
-                  <select
-                    className="group-select"
-                    title="所属分组"
-                    value={draft.groupId ?? ""}
-                    onChange={(event) => void moveNoteToGroup(draft.id, event.target.value || null)}
-                  >
-                    <option value="">未分组</option>
-                    {groups.map((group) => (
-                      <option key={group.id} value={group.id}>
-                        {group.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="group-picker">
+                    <button
+                      type="button"
+                      className={`group-select${groupPicker ? " open" : ""}`}
+                      title="所属分组"
+                      aria-haspopup="listbox"
+                      aria-expanded={groupPicker !== null}
+                      onClick={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        setGroupPicker((prev) =>
+                          prev
+                            ? null
+                            : { x: rect.left, y: rect.bottom + 4, width: Math.max(rect.width, 132) },
+                        );
+                      }}
+                    >
+                      <span className="group-select-label">
+                        {draft.groupId ? groups.find((g) => g.id === draft.groupId)?.name ?? "未分组" : "未分组"}
+                      </span>
+                      <IconChevron size={11} className="group-select-caret" />
+                    </button>
+                  </div>
                   {draft.tags.map((tag) => (
                     <span key={tag} className="tag-chip">
                       <span>#{tag}</span>
@@ -1204,6 +1235,53 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
             void performDelete(target);
           }}
         />
+      )}
+
+      {groupPicker && draft && (
+        <div
+          className="menu-pop group-menu"
+          role="listbox"
+          aria-label="所属分组"
+          style={{
+            left: Math.min(groupPicker.x, window.innerWidth - groupPicker.width - 8),
+            top: Math.min(groupPicker.y, window.innerHeight - 200),
+            minWidth: groupPicker.width,
+          }}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            role="option"
+            aria-selected={!draft.groupId}
+            className={`menu-item group-menu-item${!draft.groupId ? " active" : ""}`}
+            onClick={() => {
+              setGroupPicker(null);
+              if (draft.groupId) void moveNoteToGroup(draft.id, null);
+            }}
+          >
+            <span>未分组</span>
+            {!draft.groupId && <IconCheck size={13} />}
+          </button>
+          {groups.map((group) => {
+            const selected = draft.groupId === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                className={`menu-item group-menu-item${selected ? " active" : ""}`}
+                onClick={() => {
+                  setGroupPicker(null);
+                  if (draft.groupId !== group.id) void moveNoteToGroup(draft.id, group.id);
+                }}
+              >
+                <span>{group.name}</span>
+                {selected && <IconCheck size={13} />}
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {noteMenu && (

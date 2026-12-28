@@ -14,6 +14,7 @@
   --bg-list: rgba(255, 255, 255, 0.42);
   --bg-elevated: #ffffff;
   --bg-hover: rgba(15, 23, 42, 0.06);
+  --bg-track: rgba(15, 23, 42, 0.06);
   --bg-input: rgba(255, 255, 255, 0.9);
   --text: #0f172a;
   --text-secondary: #475569;
@@ -35,6 +36,7 @@
   --bg-list: rgba(17, 19, 26, 0.6);
   --bg-elevated: #202430;
   --bg-hover: rgba(255, 255, 255, 0.07);
+  --bg-track: rgba(0, 0, 0, 0.3);
   --bg-input: rgba(32, 36, 48, 0.92);
   --text: #eef2f7;
   --text-secondary: #b3bccb;
@@ -420,7 +422,6 @@ button:focus-visible {
 }
 .titlebar-center .surface-switch {
   margin-right: 0;
-  background: var(--bg);
 }
 .titlebar-controls {
   display: flex;
@@ -807,9 +808,10 @@ button:focus-visible {
 }
 .mode-switch {
   display: inline-flex;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-sidebar);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-track);
   border: 1px solid var(--border);
   margin-right: 6px;
 }
@@ -819,10 +821,10 @@ button:focus-visible {
   gap: 4px;
   height: 26px;
   padding: 0 10px;
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 12px;
   color: var(--text-secondary);
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 .mode-switch button:hover {
   color: var(--text);
@@ -831,7 +833,7 @@ button:focus-visible {
   background: var(--bg-elevated);
   color: var(--accent);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 0 0 1px var(--border);
 }
 
 .editor-content {
@@ -1334,8 +1336,8 @@ button:focus-visible {
 .segmented {
   display: flex;
   padding: 3px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-sidebar);
+  border-radius: 9px;
+  background: var(--bg-track);
   border: 1px solid var(--border);
   gap: 2px;
 }
@@ -1346,9 +1348,10 @@ button:focus-visible {
   justify-content: center;
   gap: 5px;
   height: 28px;
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 12.5px;
   color: var(--text-secondary);
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 .segmented button:hover {
   color: var(--text);
@@ -1357,6 +1360,7 @@ button:focus-visible {
   background: var(--bg-elevated);
   color: var(--accent);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 0 0 1px var(--border);
 }
 .accent-grid {
   display: grid;
@@ -1694,20 +1698,72 @@ button:focus-visible {
   background: var(--bg-hover);
   color: var(--text);
 }
+.group-picker {
+  display: inline-flex;
+}
 .group-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   height: 24px;
-  max-width: 120px;
-  padding: 0 6px;
-  border-radius: 5px;
+  max-width: 160px;
+  padding: 0 7px 0 10px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-secondary);
-  font-size: 11.5px;
-  outline: none;
-  cursor: pointer;
+  font-size: 12px;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
-.group-select:focus {
+.group-select:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.group-select.open {
   border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.group-select-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-select-caret {
+  flex-shrink: 0;
+  opacity: 0.65;
+  transform: rotate(90deg);
+  transition: transform 0.16s ease, opacity 0.14s ease;
+}
+.group-select.open .group-select-caret {
+  transform: rotate(-90deg);
+  opacity: 1;
+}
+.group-menu {
+  max-width: 240px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.group-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.group-menu-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-menu-item svg {
+  flex-shrink: 0;
+}
+.group-menu-item.active,
+.group-menu-item.active:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 .menu-item:disabled {
   opacity: 0.45;
