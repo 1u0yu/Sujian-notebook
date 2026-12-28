@@ -290,8 +290,9 @@ sujian/
 
 ## 17. 迭代记录（2026-12-28）：现代配色、背景主题与浮动窗口轮廓
 
-1. **快捷便签 / 磁贴轮廓**：透明窗口贴边渲染时四边描边（尤其右侧）容易被裁切或与浅色背景混淆。浮动窗口 body 增加 `padding: 6px` 透明内边距，`.quick-shell` / `.tile-shell` 使用 `--window-border` 描边并加投影，圆角改为 14px / 12px，轮廓完整清晰。
+1. **快捷便签 / 磁贴轮廓**：透明窗口贴边渲染时四边描边（尤其右侧）容易被裁切或与浅色背景混淆。浮动窗口 body 增加 `padding: 2px` 透明内边距，`.quick-shell` / `.tile-shell` 使用跟随主题色的 1px 细描边（不再加投影），圆角 14px / 12px，轮廓清晰且不突兀。（初版曾用 6px 内边距 + 投影，投影在透明窗口边缘被裁成暗带，已改回细描边方案。）
 2. **现代配色**：默认浅色从暖纸色改为冷灰蓝中性色（`--text: #0f172a`、`--bg-elevated: #ffffff` 等），深色改为冷深灰（`--bg-elevated: #202430`）；`--bg-sidebar / --bg-list / --bg-hover / --bg-input / --border` 改为半透明 rgba，使面板可叠在 `--app-bg` 之上；编辑器与脑图画布透明露出应用背景。
 3. **背景主题**：新增 `--app-bg`（纯色或渐变），`data-bg` 选预设：`cloud`（默认）、`warm`、`mist`、`mint`、`blush`、`lavender`、`sunrise`、`aurora`、`coast` 与 `custom`；每套浅色 / 深色分别取值。自定义用 `--custom-bg`（起始色 = 结束色为纯色，否则 135° 渐变）。
 4. **设置与持久化**：`settings.json` 新增 `background / customBackgroundFrom / customBackgroundTo`（后端校验预设白名单与 `#rrggbb`）；`theme.ts` 新增 `BACKGROUND_OPTIONS / resolveBackground / resolveHexColor / buildCustomBackground / applyBackground`；`index.html` 首帧脚本读取 localStorage 避免闪烁；设置面板新增背景主题网格与自定义起止色选择（180ms 防抖）。
 5. **测试状态**：`cargo test --lib` 50 项；`vitest` 9 个文件 75 项；`tsc` / `vite build` / `clippy` / `fmt` 通过。
+6. **浮动窗口跟随主题色（同日调整）**：`--window-border` 改为随六套强调色取对应的半透明同色系值（浅色 alpha 0.45、深色 alpha 0.5）；快捷便签 `.quick-shell` 背景改为 `linear-gradient(180deg, var(--accent-soft) 0%, var(--bg-elevated) 46%)`，`.quick-header` 透明、`.quick-brand` 文字改用 `--accent`，选中工具按钮改为 `--bg-elevated` 底 + `--accent` 字；磁贴与迷你树磁贴 `.tile-header` 底色改用 `--accent-soft`。
