@@ -5,6 +5,11 @@
 ## [Unreleased]
 
 ### Added
+- 第二阶段收尾：大纲侧栏、公式与图表
+  - **大纲侧栏**：新增 `src/features/markdown/outline.ts`（`extractOutline` 提取 ATX 与 Setext 标题、忽略围栏代码块、清理行内标记并记录行号/字符偏移）与 `tests/unit/outline.test.ts`（5 项）；主窗口编辑区右侧新增 `.editor-outline` 面板（层级缩进、标题过长省略、`localStorage` 记忆开关 `sujian-outline`、无标题时不显示），工具栏新增大纲按钮；点击条目编辑态经 `MarkdownEditorHandle.goToOffset` 定位光标，预览态滚动到对应标题
+  - **KaTeX 公式**：新增依赖 `remark-math`、`rehype-katex`、`katex`；预览端支持行内 `$...$` 与块级 `$$...$$` 公式；编辑态对非活动行渲染行内公式与单行 `$$...$$`（KaTeX widget，点击还原源码），多行 `$$` 块保持源码；新增 `src/features/editor/math.ts`（`findInlineMath` 识别公式并排除货币金额与转义 `\$`）与 `tests/unit/math.test.ts`（5 项）；`preserveSoftLineBreaks` 跳过 `$$` 公式块并补 1 项单测
+  - **Mermaid 图表**：新增依赖 `mermaid`（仅在存在 `mermaid` 代码块时动态加载）；预览端将 ```` ```mermaid ```` 代码块渲染为 SVG（`securityLevel: "strict"`，随深浅色主题重新渲染，失败时回退源码并提示）；编辑态仍以代码块形式显示
+  - **修复**：即时预览中的图片、公式与分隔线 widget 点击还原源码改为在 widget `toDOM` 内监听 `mousedown`（CodeMirror 会忽略 `ignoreEvent() === true` 的 widget 上的插件级事件处理器），修复图片点击编辑不生效的问题
 - 即时预览升级（Typora 式编辑态渲染）：
   - 新增 `src/features/editor/livePreview.ts`（CodeMirror 6 ViewPlugin）：光标或选区所在行显示原始 Markdown，其余行隐藏语法标记并呈现排版效果——标题 `#`（含尾部/前导空格与 Setext 下划线）、加粗/斜体/删除线标记、行内代码反引号、链接 `[]()` 与 URL；引用块隐藏 `>` 并显示主题色左边框与淡底；无序列表把 `-` 渲染为圆点、有序列表编号使用主题色；任务列表 `[ ]`/`[x]` 渲染为可点击复选框（点击就地切换并写回文档）；分隔线渲染为横线（点击恢复源码）；围栏代码块显示背景卡片并按语言着色关键字/字符串/数字/注释；链接在编辑态 `Ctrl+点击` 用系统浏览器打开；中文输入法组合态与跨行选区不隐藏当前行标记
   - 新增 `src/features/editor/codeHighlight.ts` 轻量单行代码着色纯函数与 `tests/unit/codeHighlight.test.ts`（5 项单测）；预览端 `MarkdownPreview.tsx` 复用同一着色函数渲染围栏代码块（`tok-*` 类），编辑态与预览端颜色一致（新增 `--code-keyword / --code-string / --code-number / --code-comment` 浅色/深色变量）

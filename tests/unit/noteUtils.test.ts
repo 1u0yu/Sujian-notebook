@@ -159,4 +159,8 @@ describe("preserveSoftLineBreaks", () => {
     const input = "先忘掉电阻：\n芯片往外发数字信号，\n就像往水管里推水波。";
     expect(preserveSoftLineBreaks(input)).toBe("先忘掉电阻：  \n芯片往外发数字信号，  \n就像往水管里推水波。");
   });
+  it("leaves block math untouched", () => {
+    const input = "$$\na = b\nc = d\n$$\nafter1\nafter2";
+    expect(preserveSoftLineBreaks(input)).toBe("$$\na = b\nc = d\n$$\nafter1  \nafter2");
+  });
 });

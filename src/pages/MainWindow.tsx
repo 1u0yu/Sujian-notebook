@@ -32,6 +32,7 @@ import {
 import { useDragToDesktop } from "../features/notes/useDragToDesktop";
 import { createGroup, deleteGroup, listGroups, renameGroup, subscribeGroupsChanged } from "../features/groups/api";
 import { collectTags, displayTitle, filterNotes, normalizeTag } from "../features/notes/noteUtils";
+import { extractOutline, type OutlineItem } from "../features/markdown/outline";
 import { exportFileName, upsertMeta } from "../features/notes/merge";
 import {
   IconAll,
@@ -45,6 +46,7 @@ import {
   IconImage,
   IconLeaf,
   IconMore,
+  IconOutline,
   IconPin,
   IconPinned,
   IconPlus,
@@ -107,8 +109,16 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
   const [noteMenu, setNoteMenu] = useState<{ noteId: string; x: number; y: number; showMove: boolean } | null>(null);
   // 编辑区「所属分组」下拉：自定义菜单而非原生 select，风格与右键菜单一致
   const [groupPicker, setGroupPicker] = useState<{ x: number; y: number; width: number } | null>(null);
+  const [showOutline, setShowOutline] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sujian-outline") !== "0";
+    } catch {
+      return true;
+    }
+  });
 
   const editorRef = useRef<MarkdownEditorHandle>(null);
+  const editorMainRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<NoteMeta[]>([]);
   notesRef.current = notes;
   const searchTimerRef = useRef<number | null>(null);
@@ -116,6 +126,30 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
   toastRef.current = toast;
 
   const insertImage = useImageInsert(draft?.id ?? null, (message) => toastRef.current.error(message));
+  const outline = useMemo(() => extractOutline(draft?.content ?? ""), [draft?.content]);
+
+  const toggleOutline = () => {
+    setShowOutline((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("sujian-outline", next ? "1" : "0");
+      } catch {
+        // 忽略存储不可用
+      }
+      return next;
+    });
+  };
+
+  const jumpToOutline = (item: OutlineItem) => {
+    if (viewMode === "edit") {
+      editorRef.current?.goToOffset(item.offset);
+      return;
+    }
+    const headings = editorMainRef.current?.querySelectorAll<HTMLElement>(
+      ".content-preview .markdown-body h1, .content-preview .markdown-body h2, .content-preview .markdown-body h3, .content-preview .markdown-body h4, .content-preview .markdown-body h5, .content-preview .markdown-body h6",
+    );
+    headings?.[item.index]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // ---------------- 数据加载 ----------------
   const reloadList = useCallback(async () => {
@@ -1144,6 +1178,13 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
                 >
                   <IconBoard size={16} />
                 </button>
+                <button
+                  className={`icon-btn${showOutline && outline.length > 0 ? " active" : ""}`}
+                  title={showOutline ? "隐藏大纲" : "显示大纲"}
+                  onClick={toggleOutline}
+                >
+                  <IconOutline size={16} />
+                </button>
                 <span className="toolbar-spacer" />
                 <button
                   className="icon-btn"
@@ -1164,30 +1205,51 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
               )}
 
               <div className="editor-content">
-                {viewMode === "edit" ? (
-                  <div className="content-editor">
-                    <MarkdownEditor
-                      ref={editorRef}
-                      value={draft.content}
-                      dataDir={dataDir}
-                      placeholder="开始书写…  支持 Markdown 语法；可粘贴截图或把图片拖到这里"
-                      onChange={(value) => updateDraft({ content: value })}
-                      onBlur={() => void flushSave()}
-                      onPasteImages={(data) => {
-                        void insertImage.insertFromDataTransfer(data).then(insertSnippets);
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div className="content-preview">
-                    {draft.content.trim() ? (
-                      <MarkdownPreviewLazy content={draft.content} dataDir={dataDir} />
-                    ) : (
-                      <div className="empty-state" style={{ padding: 20 }}>
-                        <div className="hint">还没有内容可以预览</div>
-                      </div>
-                    )}
-                  </div>
+                <div className="editor-main" ref={editorMainRef}>
+                  {viewMode === "edit" ? (
+                    <div className="content-editor">
+                      <MarkdownEditor
+                        ref={editorRef}
+                        value={draft.content}
+                        dataDir={dataDir}
+                        placeholder="开始书写…  支持 Markdown 语法；可粘贴截图或把图片拖到这里"
+                        onChange={(value) => updateDraft({ content: value })}
+                        onBlur={() => void flushSave()}
+                        onPasteImages={(data) => {
+                          void insertImage.insertFromDataTransfer(data).then(insertSnippets);
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="content-preview">
+                      {draft.content.trim() ? (
+                        <MarkdownPreviewLazy content={draft.content} dataDir={dataDir} />
+                      ) : (
+                        <div className="empty-state" style={{ padding: 20 }}>
+                          <div className="hint">还没有内容可以预览</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {showOutline && outline.length > 0 && (
+                  <aside className="editor-outline" aria-label="大纲">
+                    <div className="outline-title">大纲</div>
+                    <nav className="outline-list">
+                      {outline.map((item) => (
+                        <button
+                          key={`${item.line}-${item.index}`}
+                          type="button"
+                          className={`outline-item level-${item.level}`}
+                          style={{ paddingLeft: 8 + (item.level - 1) * 12 }}
+                          title={item.text}
+                          onClick={() => jumpToOutline(item)}
+                        >
+                          {item.text}
+                        </button>
+                      ))}
+                    </nav>
+                  </aside>
                 )}
               </div>
 

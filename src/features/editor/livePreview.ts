@@ -9,7 +9,10 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 import { tokenizeCodeLine } from "./codeHighlight";
+import { findInlineMath } from "./math";
 
 class BulletWidget extends WidgetType {
   eq(): boolean {
@@ -63,9 +66,50 @@ class HrWidget extends WidgetType {
   eq(): boolean {
     return true;
   }
-  toDOM(): HTMLElement {
+  toDOM(view: EditorView): HTMLElement {
     const span = document.createElement("span");
     span.className = "cm-hr-widget";
+    span.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      const pos = view.posAtDOM(span);
+      view.dispatch({ selection: { anchor: pos } });
+      view.focus();
+    });
+    return span;
+  }
+  ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+class MathWidget extends WidgetType {
+  constructor(
+    readonly tex: string,
+    readonly display: boolean,
+  ) {
+    super();
+  }
+  eq(other: MathWidget): boolean {
+    return other.tex === this.tex && other.display === this.display;
+  }
+  toDOM(view: EditorView): HTMLElement {
+    const span = document.createElement("span");
+    span.className = this.display ? "cm-math cm-math-display" : "cm-math";
+    try {
+      span.innerHTML = katex.renderToString(this.tex, {
+        displayMode: this.display,
+        throwOnError: false,
+        strict: "ignore",
+      });
+    } catch {
+      span.textContent = this.display ? `$$${this.tex}$$` : `$${this.tex}$`;
+    }
+    span.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      const pos = view.posAtDOM(span);
+      view.dispatch({ selection: { anchor: pos } });
+      view.focus();
+    });
     return span;
   }
   ignoreEvent(): boolean {
@@ -112,6 +156,7 @@ function buildDecorations(view: EditorView): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   const lineClasses = new Map<number, Set<string>>();
   const seen = new Set<string>();
+  const occupied: Array<{ from: number; to: number }> = [];
 
   const addLineClass = (lineFrom: number, className: string) => {
     let classes = lineClasses.get(lineFrom);
@@ -124,9 +169,13 @@ function buildDecorations(view: EditorView): DecorationSet {
   const addReplace = (from: number, to: number, deco?: Decoration) => {
     if (to <= from) return;
     ranges.push((deco ?? Decoration.replace({})).range(from, to));
+    occupied.push({ from, to });
   };
   const addMark = (from: number, to: number, className: string) => {
-    if (to > from) ranges.push(Decoration.mark({ class: className }).range(from, to));
+    if (to > from) {
+      ranges.push(Decoration.mark({ class: className }).range(from, to));
+      occupied.push({ from, to });
+    }
   };
   const firstTime = (name: string, from: number, to: number): boolean => {
     const key = `${name}:${from}:${to}`;
@@ -152,6 +201,7 @@ function buildDecorations(view: EditorView): DecorationSet {
           const language = info ? doc.sliceString(info.from, info.to) : "";
           const firstLine = doc.lineAt(node.from).number;
           const lastLine = doc.lineAt(Math.max(node.from, node.to - 1)).number;
+          occupied.push({ from: doc.line(firstLine).from, to: doc.line(lastLine).to });
           const openLine = openMark ? doc.lineAt(openMark.from).number : firstLine;
           const closeLine = closeMark ? doc.lineAt(closeMark.from).number : lastLine + 1;
           for (let n = firstLine; n <= lastLine; n++) {
@@ -298,6 +348,25 @@ function buildDecorations(view: EditorView): DecorationSet {
     });
   }
 
+  // 行内公式（$...$ / 单行 $$...$$）：仅渲染非活动行且不与已有标记冲突的区间
+  const visibleLines = new Set<number>();
+  for (const { from: visFrom, to: visTo } of view.visibleRanges) {
+    const startLine = doc.lineAt(visFrom).number;
+    const endLine = doc.lineAt(visTo).number;
+    for (let n = startLine; n <= endLine; n++) visibleLines.add(n);
+  }
+  for (const n of visibleLines) {
+    if (active.has(n)) continue;
+    const line = doc.line(n);
+    if (!line.text.includes("$")) continue;
+    for (const match of findInlineMath(line.text)) {
+      const from = line.from + match.from;
+      const to = line.from + match.to;
+      if (occupied.some((range) => from < range.to && to > range.from)) continue;
+      addReplace(from, to, Decoration.replace({ widget: new MathWidget(match.tex, match.display) }));
+    }
+  }
+
   for (const [lineFrom, classes] of lineClasses) {
     ranges.push(Decoration.line({ class: [...classes].join(" ") }).range(lineFrom));
   }
@@ -327,13 +396,6 @@ export const livePreview = ViewPlugin.fromClass(
       mousedown(event, view) {
         const target = event.target as HTMLElement | null;
         if (!target) return false;
-        const hr = target.closest?.(".cm-hr-widget");
-        if (hr) {
-          const pos = view.posAtDOM(hr);
-          view.dispatch({ selection: { anchor: pos } });
-          view.focus();
-          return true;
-        }
         if ((event.ctrlKey || event.metaKey) && target.closest?.(".cm-link-text")) {
           const pos =
             view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.posAtDOM(target);

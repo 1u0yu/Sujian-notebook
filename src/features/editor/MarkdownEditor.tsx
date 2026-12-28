@@ -45,6 +45,8 @@ export interface MarkdownEditorHandle {
   insertText: (text: string) => void;
   /** 对当前选区应用 Markdown 格式（加粗、标题、列表等） */
   applyFormat: (action: FormatAction) => void;
+  /** 把光标移到指定字符偏移所在行首并滚动到可见位置（大纲跳转） */
+  goToOffset: (offset: number) => void;
 }
 
 /** 当前数据目录，用于把 `assets/...` 相对路径解析为 asset 协议地址。 */
@@ -65,7 +67,7 @@ class ImageEmbedWidget extends WidgetType {
     return other.url === this.url && other.raw === this.raw;
   }
 
-  toDOM(): HTMLElement {
+  toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement("span");
     wrap.className = "cm-image-embed";
     wrap.title = "点击可编辑图片 Markdown";
@@ -79,6 +81,13 @@ class ImageEmbedWidget extends WidgetType {
     caption.className = "cm-image-embed-path";
     caption.textContent = this.raw;
     wrap.append(img, caption);
+    // widget 的 ignoreEvent 为 true 时 CodeMirror 不会调用插件级事件处理器，点击需在 widget 内自行处理
+    wrap.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      const pos = view.posAtDOM(wrap);
+      view.dispatch({ selection: { anchor: pos } });
+      view.focus();
+    });
     return wrap;
   }
 
@@ -139,17 +148,6 @@ const imageLivePreview = ViewPlugin.fromClass(
   },
   {
     decorations: (plugin) => plugin.decorations,
-    eventHandlers: {
-      mousedown(event, view) {
-        const target = event.target as HTMLElement | null;
-        const embed = target?.closest?.(".cm-image-embed");
-        if (!embed) return false;
-        const pos = view.posAtDOM(embed);
-        view.dispatch({ selection: { anchor: pos } });
-        view.focus();
-        return true;
-      },
-    },
   },
 );
 
@@ -397,6 +395,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           const view = viewRef.current;
           if (!view) return;
           applyFormatToView(view, action);
+        },
+        goToOffset(offset: number) {
+          const view = viewRef.current;
+          if (!view) return;
+          const pos = Math.max(0, Math.min(offset, view.state.doc.length));
+          const line = view.state.doc.lineAt(pos);
+          view.dispatch({ selection: { anchor: line.from }, scrollIntoView: true });
+          view.focus();
         },
       }),
       [],

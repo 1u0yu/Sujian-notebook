@@ -1,10 +1,13 @@
-import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import "katex/dist/katex.min.css";
 import { resolveImageSrc } from "./imageSrc";
 import { preserveSoftLineBreaks } from "../notes/noteUtils";
 import { tokenizeCodeLine } from "../editor/codeHighlight";
@@ -59,6 +62,71 @@ function highlightCodeBlock(text: string, language: string): ReactNode[] {
   });
 }
 
+let mermaidSeq = 0;
+
+/** Mermaid 图表：按需动态加载 mermaid，随深浅色主题重新渲染，渲染失败时回退为源码。 */
+function MermaidDiagram({ code }: { code: string }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState("");
+  const [dark, setDark] = useState(
+    () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark",
+  );
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const observer = new MutationObserver(() => {
+      setDark(document.documentElement.dataset.theme === "dark");
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError("");
+    const render = async () => {
+      const id = `sujian-mermaid-${++mermaidSeq}`;
+      try {
+        const mod = await import("mermaid");
+        const mermaid = mod.default;
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme: dark ? "dark" : "default",
+        });
+        const { svg } = await mermaid.render(id, code);
+        if (cancelled) return;
+        if (hostRef.current) hostRef.current.innerHTML = svg;
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "图表渲染失败");
+      } finally {
+        // 只清理 mermaid 临时节点（前缀 d），不要按 id 查找——渲染出的 svg 本身带有该 id
+        document.getElementById(`d${id}`)?.remove();
+      }
+    };
+    void render();
+    return () => {
+      cancelled = true;
+    };
+  }, [code, dark]);
+
+  if (error) {
+    return (
+      <div className="mermaid-error" title={error}>
+        <div className="mermaid-error-title">Mermaid 图表渲染失败</div>
+        <pre>
+          <code>{code}</code>
+        </pre>
+      </div>
+    );
+  }
+  return (
+    <div className="mermaid-diagram" ref={hostRef}>
+      <span className="mermaid-loading">图表渲染中…</span>
+    </div>
+  );
+}
+
 export default function MarkdownPreview({ content, dataDir, className }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // 便签按行随手记录：段内单换行在 Markdown 里会被折叠成空格，渲染前补成硬换行以保留原本的行
@@ -94,6 +162,21 @@ export default function MarkdownPreview({ content, dataDir, className }: Markdow
         </a>
       );
     },
+    pre({ children, ...rest }) {
+      const child = isValidElement<{ className?: string | string[]; children?: ReactNode }>(children)
+        ? children
+        : null;
+      const childClass = child
+        ? Array.isArray(child.props.className)
+          ? child.props.className.join(" ")
+          : (child.props.className ?? "")
+        : "";
+      if (/\blanguage-mermaid\b/.test(childClass)) {
+        const raw = typeof child?.props.children === "string" ? child.props.children : "";
+        return <MermaidDiagram code={raw.replace(/\n$/, "")} />;
+      }
+      return <pre {...rest}>{children}</pre>;
+    },
     code({ className, children, ...rest }) {
       const text = typeof children === "string" ? children : Array.isArray(children) ? children.join("") : "";
       const langMatch = /language-([\w+-]+)/.exec(className ?? "");
@@ -116,8 +199,8 @@ export default function MarkdownPreview({ content, dataDir, className }: Markdow
   return (
     <div ref={containerRef} className={`markdown-body${className ? ` ${className}` : ""}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeSanitize, sanitizeSchema]]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeSanitize, sanitizeSchema], rehypeKatex]}
         components={components}
       >
         {rendered}

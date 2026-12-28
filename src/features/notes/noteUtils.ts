@@ -136,6 +136,7 @@ export function preserveSoftLineBreaks(content: string): string {
   const out: string[] = [];
   let inFence = false;
   let fenceMarker = "";
+  let inMath = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimmed = line.trimStart();
@@ -152,6 +153,17 @@ export function preserveSoftLineBreaks(content: string): string {
     }
     if (inFence) {
       out.push(line);
+      continue;
+    }
+    // 块级公式（$$ ... $$）内部保持原样，避免插入硬换行空格破坏公式
+    if (inMath) {
+      out.push(line);
+      if (/^\s*\$\$\s*$/.test(line)) inMath = false;
+      continue;
+    }
+    if (trimmed.startsWith("$$")) {
+      out.push(line);
+      if (!trimmed.slice(2).includes("$$")) inMath = true;
       continue;
     }
     const next = lines[i + 1];

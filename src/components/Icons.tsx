@@ -248,3 +248,8 @@ export const IconCodeBlock = (p: IconProps) => (
     <path d="m9.5 9.5-2.5 2.5 2.5 2.5M14.5 9.5l2.5 2.5-2.5 2.5" />
   </Svg>
 );
+export const IconOutline = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 6h16M7 12h13M10 18h10" />
+  </Svg>
+);
