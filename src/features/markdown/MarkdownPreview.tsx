@@ -34,6 +34,8 @@ const sanitizeSchema = {
 interface MarkdownPreviewProps {
   content: string;
   dataDir?: string;
+  /** 外部 Markdown 文件所在目录：相对路径图片按该目录解析 */
+  baseDir?: string;
   className?: string;
 }
 
@@ -127,7 +129,7 @@ function MermaidDiagram({ code }: { code: string }) {
   );
 }
 
-export default function MarkdownPreview({ content, dataDir, className }: MarkdownPreviewProps) {
+export default function MarkdownPreview({ content, dataDir, baseDir, className }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // 便签按行随手记录：段内单换行在 Markdown 里会被折叠成空格，渲染前补成硬换行以保留原本的行
   const rendered = useMemo(() => preserveSoftLineBreaks(content || ""), [content]);
@@ -152,7 +154,7 @@ export default function MarkdownPreview({ content, dataDir, className }: Markdow
 
   const components: Components = {
     img({ src, alt, ...rest }) {
-      const resolved = resolveImageSrc(typeof src === "string" ? src : "", dataDir, convertFileSrc);
+      const resolved = resolveImageSrc(typeof src === "string" ? src : "", dataDir, convertFileSrc, baseDir);
       return <img src={resolved} alt={alt ?? ""} loading="lazy" draggable={false} {...rest} />;
     },
     a({ href, children, ...rest }) {

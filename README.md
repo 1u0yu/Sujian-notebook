@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 
-轻量、简洁、低占用的本地优先桌面便签工具。基于 Tauri 2 + React + TypeScript 构建，支持 Markdown 编辑与预览、插入图片、托盘与全局快捷键、磁贴置顶小窗、深色模式、标签搜索、Markdown 导入导出，以及「便签捕获 + 脑图整理」双态自由组合。
+轻量、简洁、低占用的本地优先桌面便签工具。基于 Tauri 2 + React + TypeScript 构建，支持 Markdown 编辑与预览、插入图片、托盘与全局快捷键、磁贴置顶小窗、深色模式、标签搜索、Markdown 导入导出、`.md` 文件打开器，以及「便签捕获 + 脑图整理」双态自由组合。
 
 所有数据都保存在本机，不联网、不上传。
 
@@ -32,6 +32,7 @@
 - **Markdown 编辑与预览**：Typora 式即时预览——光标或选区所在行显示原始 Markdown，其余行隐藏 `#`、`**`、`*`、`~~`、反引号、链接语法等标记并直接呈现标题字号、加粗/斜体/删除线、行内代码与可点击链接（`Ctrl+点击` 用系统浏览器打开）；引用块显示主题色左边框，无序列表显示圆点、有序列表编号高亮，任务列表 `[ ]` / `[x]` 渲染为可点击勾选的复选框，分隔线渲染为横线，围栏代码块显示背景卡片并按语言做关键字/字符串/数字/注释着色；行内公式 `$...$` 与单行块级公式 `$$...$$` 在非光标行用 KaTeX 渲染（点击还原源码）；可切换纯预览，支持 GFM 表格、任务列表、删除线、代码块、KaTeX 行内/块级公式（`$...$`、`$$...$$`），```` ```mermaid ```` 代码块按需渲染为 SVG 图表（跟随深浅色主题，失败回退源码）；编辑器与预览组件均按需懒加载
 - **大纲侧栏**：主窗口编辑区右侧自动显示当前便签的标题大纲（支持 `#` 与 `===`/`---` 标题，忽略代码块内标题，去除行内标记并按层级缩进）；点击条目在编辑态把光标定位到标题行、在预览态滚动到对应标题；工具栏大纲按钮可显示/隐藏（状态保存在本机）
 - **Markdown 格式快捷编辑**：主窗口编辑模式提供横向格式工具栏（H1～H3、加粗、斜体、删除线、行内代码、链接、引用、无序/有序列表、代码块），快捷便签编辑模式在右侧以低透明度隐式显示竖排格式栏（悬停展开、切到预览即隐藏）；选中文字后点击按钮或按快捷键即可应用/取消对应格式（标题、引用、列表、代码块按整行/整块切换）；同一套快捷键在主窗口、快捷便签、磁贴与脑图编辑覆盖层均可用
+- **Markdown 文件打开器（Typora 风格）**：安装版关联 `.md` / `.markdown` 文件，双击文件、命令行传入、把 `.md` 拖入窗口、`Ctrl+O` 或侧栏底部文件按钮（含最近打开记录）即可打开外部文件；应用单实例运行，再次用素笺打开文件会交给已运行窗口；独立文档视图支持编辑/预览切换、格式栏与大纲侧栏，图片按文件所在目录解析；`Ctrl+S`、退出或关闭前保存，保留原文件 UTF-8 / UTF-8 BOM / GBK 等编码与 CRLF / LF 换行；窗口聚焦与定时检测外部修改并提示重新载入，保存遇到外部改动会询问是否覆盖；切换文件或返回便签前提示未保存修改；可一键「导入为便签」复制进便签库（归入当前分组）
 - **插入图片**：工具栏选图 / 粘贴截图（`Ctrl+V`）/ 拖入图片文件；图片复制到应用数据目录 `assets/<便签id>/`，原图删除不影响便签
 - **搜索与标签**：标题 / 标签 / 正文全文检索；侧栏标签列表自动汇总
 - **快捷便签**：`Ctrl+Space` 随时呼出小窗，每次呼出都新开一条（可同时保留多条在桌面，旧便签自动保存到「未分组」），空便签关闭自动清理
@@ -62,7 +63,7 @@
 到 GitHub 仓库的 [Releases](https://github.com/1u0yu/Sujian-notebook/releases) 页面下载最新版本：
 
 - **Windows 安装包**：`Sujian_x.y.z_x64-setup.exe`，双击安装（简体中文界面，按当前用户安装，无需管理员权限，会自动创建快捷方式并支持卸载）。
-- **Windows 免安装版**：`Sujian-x.y.z-win-x64-portable.zip`，解压后运行 `Sujian.exe`（请保留同目录的 `WebView2Loader.dll`）。
+- **Windows 免安装版**：`Sujian-x.y.z-win-x64-portable.zip`，解压后运行 `Sujian.exe`（请保留同目录的 `WebView2Loader.dll`）。免安装版不注册文件关联，可通过 `Ctrl+O`、拖入 `.md` 文件或命令行 `Sujian.exe 文件.md` 打开外部文件。
 
 如果系统缺少 WebView2 运行时（部分旧版 Windows 10），安装包内置的引导程序会自动联网安装。
 
@@ -121,7 +122,8 @@ cargo fmt --check
 | --- | --- |
 | `Ctrl+Space` | 新建一个快捷便签小窗（可在设置中修改，留空则关闭） |
 | `Ctrl+N` | 新建便签（主窗口） |
-| `Ctrl+S` | 立即保存当前便签 |
+| `Ctrl+O` | 打开 Markdown 文件（外部文件编辑视图） |
+| `Ctrl+S` | 立即保存当前便签；外部文件视图中保存当前文件到磁盘 |
 | `Ctrl+F` | 聚焦搜索框 |
 | `Ctrl+B` | 便签视图 / 脑图视图切换 |
 | `Ctrl+B`（编辑区） | 加粗选中文字 |
@@ -184,6 +186,7 @@ sujian/
 │   │   ├── images/            插入图片（选图/粘贴）、原生文件拖放
 │   │   ├── editor/            CodeMirror 6 即时预览编辑器（懒加载）：MarkdownEditor、livePreview（隐藏标记/任务勾选/代码块/公式）、codeHighlight（代码着色）、math（公式识别）、format（格式命令）
 │   │   ├── markdown/          预览渲染、图片路径解析、outline（标题大纲提取）
+│   │   ├── external/          外部 Markdown 文件打开器：FileDocument 文档视图、api、recent（最近文件）、useMarkdownFileDrop（拖入 .md）
 │   │   ├── board/             脑图画布（懒加载）：layout 纯计算、BoardWorkspace、EdgeLayer、BoardCard、EditorOverlay、useBoardState、useViewport、api、types、board.css
 │   │   ├── groups/            分组命令封装
 │   │   ├── backup/            整库备份导出/恢复命令封装与文件名/大小格式化工具
@@ -195,6 +198,7 @@ sujian/
 │   └── src/
 │       ├── main.rs / lib.rs   入口、状态、命令注册
 │       ├── store.rs           便签/图片/回收站/导入导出/合并/迁移（不依赖 Tauri，可单测）
+│       ├── external.rs        外部 Markdown 文件读写：编码识别、换行保留、原子保存、冲突与外部修改检测（可单测）
 │       ├── atomic.rs          原子写盘（临时文件 + fsync + rename）
 │       ├── backup.rs          整库备份导出、校验恢复（安全快照 + 回滚）与每日自动备份（可单测）
 │       ├── board.rs           脑图拓扑索引 board.json / boards/<group>.json 读写与清理/合并逻辑（可单测）
@@ -251,6 +255,7 @@ sujian/
 **Sujian** is a lightweight, local-first desktop sticky notes app built with Tauri 2, React and TypeScript. All data stays on your device.
 
 - Markdown editing with live preview (images render in place, Typora-style) and GFM support
+- Open and edit external `.md` files directly (file association, single instance, recent files, drag-and-drop, preserves encoding and line endings)
 - Quick-capture note windows via a global shortcut (`Ctrl+Space`) — multiple can stay on the desktop at once
 - Pinned desktop tiles (draggable, resizable, preview/edit toggle) and a collapsible tree tile
 - Groups, each with its own notes list and free-form mind-map board (drag cards to nest, free links, merge)

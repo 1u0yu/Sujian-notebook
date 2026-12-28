@@ -2197,3 +2197,168 @@ button:focus-visible {
   font-size: 11px;
   color: var(--text-muted);
 }
+
+/* ============ 外部 Markdown 文档视图 ============ */
+.file-doc {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+.file-doc-titlebar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 420px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-doc-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px 10px 24px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.file-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 12px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.file-back-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.file-doc-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.file-doc-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.file-doc-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-doc-state {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.file-doc-state.dirty {
+  color: var(--accent);
+}
+.file-doc-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-doc-header .mode-switch {
+  margin-right: 0;
+  flex-shrink: 0;
+}
+.file-doc-header .btn,
+.file-doc-header .icon-btn {
+  flex-shrink: 0;
+}
+.file-save-btn {
+  height: 28px;
+  padding: 0 14px;
+}
+.file-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 24px 0;
+  padding: 6px 10px 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+.file-banner .btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.file-doc .editor-format-row {
+  padding-top: 10px;
+}
+.file-doc .editor-content {
+  padding-top: 12px;
+}
+
+/* 打开文件 / 最近文件菜单 */
+.open-file-menu {
+  min-width: 240px;
+  max-width: 300px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+.menu-label {
+  padding: 7px 10px 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+.recent-file-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  white-space: normal;
+}
+.recent-file-name {
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recent-file-path {
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu-item.muted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.menu-item.muted:hover {
+  color: var(--text);
+}

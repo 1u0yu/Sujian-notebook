@@ -12,6 +12,10 @@ import { MarkdownPreviewLazy } from "../features/markdown/MarkdownPreviewLazy";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../features/editor/MarkdownEditorLazy";
 import { BoardWorkspaceLazy } from "../features/board/BoardWorkspaceLazy";
 import "../features/board/board.css";
+import { FileDocument } from "../features/external/FileDocument";
+import { takePendingExternalFile } from "../features/external/api";
+import { clearRecentFiles, loadRecentFiles, type RecentFile } from "../features/external/recent";
+import { useMarkdownFileDrop } from "../features/external/useMarkdownFileDrop";
 import { useImageInsert } from "../features/images/useImageInsert";
 import { useFileDrop } from "../features/images/useFileDrop";
 import { createSerialSaver } from "../features/notes/saveQueue";
@@ -42,6 +46,7 @@ import {
   IconClose,
   IconEdit,
   IconEye,
+  IconFile,
   IconFolder,
   IconImage,
   IconLeaf,
@@ -116,6 +121,13 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
       return true;
     }
   });
+  // 外部 Markdown 文件视图（直接编辑磁盘文件）
+  const [externalPath, setExternalPath] = useState<string | null>(null);
+  const externalPathRef = useRef<string | null>(null);
+  externalPathRef.current = externalPath;
+  const [externalSeq, setExternalSeq] = useState(0);
+  const [openMenuAnchor, setOpenMenuAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [recentFiles, setRecentFiles] = useState<RecentFile[]>(() => loadRecentFiles());
 
   const editorRef = useRef<MarkdownEditorHandle>(null);
   const editorMainRef = useRef<HTMLDivElement>(null);
@@ -282,6 +294,90 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
   // 退出 / 切换数据目录前，后端会请求所有窗口落盘并等待本窗口回执
   useEffect(() => registerFlushHandler(flushSave), [flushSave]);
 
+  // ---------------- 外部 Markdown 文件 ----------------
+  const requestOpenExternal = useCallback(
+    async (path: string) => {
+      if (!path) return;
+      if (!(await flushSave())) return;
+      setSurface("notes");
+      setOpenMenuAnchor(null);
+      setExternalPath(path);
+      setExternalSeq((seq) => seq + 1);
+    },
+    [flushSave],
+  );
+
+  const handleOpenFileDialog = useCallback(async () => {
+    setOpenMenuAnchor(null);
+    try {
+      const selected = await openDialog({
+        title: "打开 Markdown 文件",
+        multiple: false,
+        directory: false,
+        filters: [{ name: "Markdown", extensions: ["md", "markdown", "mdown", "mkd"] }],
+      });
+      if (typeof selected === "string") await requestOpenExternal(selected);
+    } catch (err) {
+      toastRef.current.error(errorMessage(err));
+    }
+  }, [requestOpenExternal]);
+
+  const handleExternalImported = useCallback(
+    async (note: Note) => {
+      let imported = note;
+      try {
+        if (activeGroupRef.current) {
+          await setNoteGroup(note.id, activeGroupRef.current, MAIN_SOURCE);
+          imported = await getNote(note.id);
+        }
+      } catch (err) {
+        toastRef.current.error(errorMessage(err));
+      }
+      await reloadList();
+      dirtyRef.current = false;
+      setDraft(imported);
+      setActiveId(imported.id);
+      setViewMode("edit");
+      setNav("all");
+      setActiveTag(null);
+      setSearchText("");
+      setSearchIds(null);
+      setExternalPath(null);
+      setSurface("notes");
+      toastRef.current.show("已导入为便签");
+    },
+    [reloadList],
+  );
+
+  // 系统「用素笺打开」/ 命令行参数 / 单实例回调传入的文件
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const off = await listen<string>("external-open-file", (event) => {
+          void requestOpenExternal(event.payload);
+        });
+        if (cancelled) off();
+        else unlisten = off;
+      } catch {
+        // 忽略
+      }
+      try {
+        const pending = await takePendingExternalFile();
+        if (pending && !cancelled) void requestOpenExternal(pending);
+      } catch {
+        // 忽略
+      }
+    })();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [requestOpenExternal]);
+
+  useMarkdownFileDrop((path) => void requestOpenExternal(path));
+
   const scheduleSave = useCallback(() => {
     dirtyRef.current = true;
     setSaveState("saving");
@@ -421,6 +517,7 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     void (async () => {
       try {
         const off = await listen("open-board", () => {
+          if (externalPathRef.current) return;
           void (async () => {
             if (await flushSave()) setSurface("board");
           })();
@@ -444,6 +541,7 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     void (async () => {
       try {
         const off = await listen<{ noteId: string; group: string | null }>("tree-tile-focus-note", (event) => {
+          if (externalPathRef.current) return;
           void (async () => {
             // 切走前先保存当前草稿：保存失败则留在原处，避免丢弃未落盘内容
             if (!(await flushSave())) return;
@@ -505,10 +603,17 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     }
   }, [flushSave, reloadList]);
 
-  // 键盘快捷键（Ctrl+N 新建、Ctrl+S 立即保存、Ctrl+F 聚焦搜索）
+  // 键盘快捷键（Ctrl+N 新建、Ctrl+S 立即保存、Ctrl+F 聚焦搜索、Ctrl+O 打开文件）
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const ctrl = event.ctrlKey || event.metaKey;
+      if (ctrl && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        void handleOpenFileDialog();
+        return;
+      }
+      // 外部文件视图有自己的保存与快捷键处理
+      if (externalPathRef.current) return;
       if (ctrl && event.key.toLowerCase() === "n") {
         event.preventDefault();
         void handleCreate();
@@ -527,7 +632,7 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleCreate, flushSave]);
+  }, [handleCreate, flushSave, handleOpenFileDialog]);
 
   // ---------------- 草稿编辑 ----------------
   const updateDraft = useCallback(
@@ -559,8 +664,8 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     [updateDraft],
   );
 
-  // 原生拖放：把拖入的图片文件拷贝进便签资源目录并插入链接（只在编辑态接收）
-  useFileDrop(viewMode === "edit" ? (draft?.id ?? null) : null, insertSnippets, (message) =>
+  // 原生拖放：把拖入的图片文件拷贝进便签资源目录并插入链接（只在便签编辑态接收）
+  useFileDrop(!externalPath && viewMode === "edit" ? (draft?.id ?? null) : null, insertSnippets, (message) =>
     toastRef.current.error(message),
   );
 
@@ -826,6 +931,24 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     };
   }, [noteMenu]);
 
+  // 打开文件菜单：点击外部 / Esc 关闭
+  useEffect(() => {
+    if (!openMenuAnchor) return;
+    const close = (event: MouseEvent) => {
+      if ((event.target as HTMLElement).closest(".open-file-menu, .open-file-btn")) return;
+      setOpenMenuAnchor(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuAnchor(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [openMenuAnchor]);
+
   // 所属分组下拉：点击外部 / Esc 关闭（点击触发器本身交给 onClick 切换）
   useEffect(() => {
     if (!groupPicker) return;
@@ -856,31 +979,47 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     <div className="app-shell">
       <Titlebar
         center={
-          <div className="mode-switch surface-switch" role="tablist" aria-label="视图切换">
-            <button
-              className={surface === "notes" ? "active" : ""}
-              onClick={() => setSurface("notes")}
-              title="便签：列表与编辑"
-            >
-              <IconAll size={13} />
-              便签
-            </button>
-            <button
-              className={surface === "board" ? "active" : ""}
-              onClick={() => {
-                void (async () => {
-                  if (await flushSave()) setSurface("board");
-                })();
-              }}
-              title="脑图：自由组合卡片"
-            >
-              <IconBoard size={13} />
-              脑图
-            </button>
-          </div>
+          externalPath ? (
+            <div className="file-doc-titlebar" title={externalPath}>
+              <IconFile size={13} />
+              外部文档 · {externalPath.split(/[\\/]/).pop()}
+            </div>
+          ) : (
+            <div className="mode-switch surface-switch" role="tablist" aria-label="视图切换">
+              <button
+                className={surface === "notes" ? "active" : ""}
+                onClick={() => setSurface("notes")}
+                title="便签：列表与编辑"
+              >
+                <IconAll size={13} />
+                便签
+              </button>
+              <button
+                className={surface === "board" ? "active" : ""}
+                onClick={() => {
+                  void (async () => {
+                    if (await flushSave()) setSurface("board");
+                  })();
+                }}
+                title="脑图：自由组合卡片"
+              >
+                <IconBoard size={13} />
+                脑图
+              </button>
+            </div>
+          )
         }
       />
-      {surface === "board" ? (
+      {externalPath ? (
+        <FileDocument
+          path={externalPath}
+          openSeq={externalSeq}
+          dataDir={dataDir}
+          onExit={() => setExternalPath(null)}
+          onImported={(note) => void handleExternalImported(note)}
+          onPathChange={setExternalPath}
+        />
+      ) : surface === "board" ? (
         <BoardWorkspaceLazy
           key={activeGroup ?? "__ungrouped__"}
           group={activeGroup}
@@ -992,6 +1131,17 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
           )}
 
           <div className="sidebar-footer">
+            <button
+              className="icon-btn open-file-btn"
+              title="打开 Markdown 文件 (Ctrl+O)"
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setRecentFiles(loadRecentFiles());
+                setOpenMenuAnchor((prev) => (prev ? null : { x: rect.left, y: rect.top }));
+              }}
+            >
+              <IconFile size={16} />
+            </button>
             <button className="icon-btn" title="导入 Markdown" onClick={() => void handleImport()}>
               <IconUpload size={16} />
             </button>
@@ -1281,6 +1431,49 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
       )}
 
       {/* ---------- 浮层 ---------- */}
+      {openMenuAnchor && (
+        <div
+          className="menu-pop open-file-menu"
+          style={{
+            left: Math.min(openMenuAnchor.x, window.innerWidth - 300),
+            bottom: window.innerHeight - openMenuAnchor.y + 8,
+          }}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <button className="menu-item" onClick={() => void handleOpenFileDialog()}>
+            打开 Markdown 文件…
+          </button>
+          {recentFiles.length > 0 && (
+            <>
+              <div className="menu-label">最近打开</div>
+              {recentFiles.map((file) => (
+                <button
+                  key={file.path}
+                  className="menu-item recent-file-item"
+                  title={file.path}
+                  onClick={() => {
+                    setOpenMenuAnchor(null);
+                    void requestOpenExternal(file.path);
+                  }}
+                >
+                  <span className="recent-file-name">{file.name}</span>
+                  <span className="recent-file-path">{file.path}</span>
+                </button>
+              ))}
+              <button
+                className="menu-item muted"
+                onClick={() => {
+                  clearRecentFiles();
+                  setRecentFiles([]);
+                }}
+              >
+                清除最近记录
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {menuAnchor && draft && (
         <MoreMenu
           x={menuAnchor.x}

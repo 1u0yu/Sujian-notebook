@@ -7,6 +7,7 @@ const LazyPreview = lazy(() => import("./MarkdownPreview"));
 export interface MarkdownPreviewLazyProps {
   content: string;
   dataDir?: string;
+  baseDir?: string;
   className?: string;
 }
 

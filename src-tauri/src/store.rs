@@ -921,8 +921,7 @@ impl NoteStore {
     /// 一并拷贝到该便签的 assets 目录并重写链接。
     pub fn import_markdown(&self, source: &Path) -> Result<Note, AppError> {
         let _guard = lock_writes();
-        let text = fs::read_to_string(source)
-            .map_err(|e| AppError::new("io", format!("无法读取文件：{e}")))?;
+        let (text, _encoding) = crate::external::read_text_auto(source)?;
         fs::create_dir_all(self.notes_dir())?;
 
         // 标题优先取文件名，若正文第一个标题存在也可保留在正文里

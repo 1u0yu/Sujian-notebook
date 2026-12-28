@@ -32,6 +32,8 @@ import { livePreview } from "./livePreview";
 export interface MarkdownEditorProps {
   value: string;
   dataDir?: string;
+  /** 外部 Markdown 文件所在目录：相对路径图片按该目录解析 */
+  baseDir?: string;
   placeholder?: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
@@ -51,6 +53,11 @@ export interface MarkdownEditorHandle {
 
 /** 当前数据目录，用于把 `assets/...` 相对路径解析为 asset 协议地址。 */
 const dataDirFacet = Facet.define<string | undefined, string | undefined>({
+  combine: (values) => values[0],
+});
+
+/** 外部文件所在目录：提供时相对路径图片按该目录解析。 */
+const baseDirFacet = Facet.define<string | undefined, string | undefined>({
   combine: (values) => values[0],
 });
 
@@ -98,6 +105,7 @@ class ImageEmbedWidget extends WidgetType {
 
 function buildImageDecorations(view: EditorView): DecorationSet {
   const dataDir = view.state.facet(dataDirFacet);
+  const baseDir = view.state.facet(baseDirFacet);
   const selection = view.state.selection.ranges;
   const items: ReturnType<Decoration["range"]>[] = [];
   const tree = syntaxTree(view.state);
@@ -112,7 +120,7 @@ function buildImageDecorations(view: EditorView): DecorationSet {
         const raw = view.state.sliceDoc(node.from, node.to);
         const parsed = parseMarkdownImage(raw);
         if (!parsed) return;
-        const url = resolveImageSrc(parsed.src, dataDir, convertFileSrc);
+        const url = resolveImageSrc(parsed.src, dataDir, convertFileSrc, baseDir);
         if (!url) return;
         items.push(
           Decoration.replace({
@@ -140,7 +148,8 @@ const imageLivePreview = ViewPlugin.fromClass(
         update.docChanged ||
         update.viewportChanged ||
         update.selectionSet ||
-        update.startState.facet(dataDirFacet) !== update.state.facet(dataDirFacet)
+        update.startState.facet(dataDirFacet) !== update.state.facet(dataDirFacet) ||
+        update.startState.facet(baseDirFacet) !== update.state.facet(baseDirFacet)
       ) {
         this.decorations = buildImageDecorations(update.view);
       }
@@ -281,7 +290,7 @@ const formatKeymap = [
  * 受控用法：传入 value；用户输入时通过 onChange 回传新文本。
  */
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(
-  function MarkdownEditor({ value, dataDir, placeholder, onChange, onBlur, onPasteImages }, ref) {
+  function MarkdownEditor({ value, dataDir, baseDir, placeholder, onChange, onBlur, onPasteImages }, ref) {
     const hostRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
     const onChangeRef = useRef(onChange);
@@ -290,6 +299,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const lastEmittedRef = useRef(value);
     const initialValueRef = useRef(value);
     const dataDirCompartment = useRef(new Compartment()).current;
+    const baseDirCompartment = useRef(new Compartment()).current;
     // 外部同步文档（切换便签、其它窗口更新）时抑制 onChange，避免误标为"已修改"
     const syncingRef = useRef(false);
 
@@ -313,6 +323,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           contentAttributes,
           cmPlaceholder(placeholder ?? ""),
           dataDirCompartment.of(dataDirFacet.of(dataDir)),
+          baseDirCompartment.of(baseDirFacet.of(baseDir)),
           livePreview,
           imageLivePreview,
           EditorView.updateListener.of((update) => {
@@ -355,6 +366,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       if (!view) return;
       view.dispatch({ effects: dataDirCompartment.reconfigure(dataDirFacet.of(dataDir)) });
     }, [dataDir, dataDirCompartment]);
+
+    // 外部文件目录变化：重新解析相对路径图片
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      view.dispatch({ effects: baseDirCompartment.reconfigure(baseDirFacet.of(baseDir)) });
+    }, [baseDir, baseDirCompartment]);
 
     // 外部替换内容（例如其它窗口更新了便签）时同步到编辑器
     useEffect(() => {

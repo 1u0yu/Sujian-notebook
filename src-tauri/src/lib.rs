@@ -5,6 +5,7 @@ mod backup;
 mod board;
 mod desktop;
 mod error;
+mod external;
 mod groups;
 mod settings;
 mod shortcut;
@@ -39,6 +40,8 @@ pub struct AppState {
     pub health: Mutex<DataHealth>,
     /// 正在等待各窗口确认保存的请求（见 flush_all_windows）
     pub(crate) flushes: Mutex<HashMap<u64, FlushWaiter>>,
+    /// 启动参数或单实例回调传入的待打开外部 Markdown 文件路径
+    pub pending_file: Mutex<Option<String>>,
 }
 
 /// 数据健康信息：本次会话中被隔离的损坏便签文件名。
@@ -438,6 +441,51 @@ fn notes_export_markdown(
     state
         .store()?
         .export_markdown(&id, &PathBuf::from(dest_path))
+}
+
+// ---------- 外部 Markdown 文件命令 ----------
+
+#[tauri::command]
+fn external_open(app: AppHandle, path: String) -> Result<external::ExternalFileInfo, AppError> {
+    let info = external::read_file(&PathBuf::from(&path))?;
+    // 允许编辑态/预览态通过 asset 协议加载该文件所在目录的相对路径图片
+    let _ = app
+        .asset_protocol_scope()
+        .allow_directory(Path::new(&info.dir), true);
+    Ok(info)
+}
+
+#[tauri::command]
+fn external_save(
+    path: String,
+    content: String,
+    eol: String,
+    encoding: String,
+    expected_modified_at: Option<u64>,
+    force: Option<bool>,
+) -> Result<external::ExternalSaveResult, AppError> {
+    external::save_file(
+        &PathBuf::from(path),
+        &content,
+        &eol,
+        &encoding,
+        expected_modified_at,
+        force.unwrap_or(false),
+    )
+}
+
+#[tauri::command]
+fn external_stat(path: String) -> external::ExternalStat {
+    external::stat_file(&PathBuf::from(path))
+}
+
+#[tauri::command]
+fn external_take_pending(state: State<AppState>) -> Option<String> {
+    state
+        .pending_file
+        .lock()
+        .ok()
+        .and_then(|mut pending| pending.take())
 }
 
 // ---------- 图片命令 ----------
@@ -1040,8 +1088,16 @@ fn emit_changed(app: &AppHandle, id: &str, kind: &str, source: Option<&str>) {
 
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             desktop::show_main_window(app);
+            let cwd = PathBuf::from(cwd);
+            if let Some(path) = external::find_markdown_arg(args, &cwd) {
+                let path_str = path.to_string_lossy().to_string();
+                if let Ok(mut pending) = app.state::<AppState>().pending_file.lock() {
+                    *pending = Some(path_str.clone());
+                }
+                let _ = app.emit("external-open-file", path_str);
+            }
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -1091,6 +1147,11 @@ pub fn run() {
             let corrupt_files = store_for_board.quarantine_corrupt();
             // 启动时对齐一次全部分组脑图：清理文件里可能残留的悬空引用（不写盘，除非后续保存）
             let initial_boards = load_all_boards(&data_dir, &store_for_board);
+            let startup_file = {
+                let cwd = std::env::current_dir().unwrap_or_default();
+                external::find_markdown_arg(std::env::args().skip(1), &cwd)
+                    .map(|path| path.to_string_lossy().to_string())
+            };
 
             app.manage(AppState {
                 default_data_dir,
@@ -1101,6 +1162,7 @@ pub fn run() {
                 boards: Mutex::new(initial_boards),
                 health: Mutex::new(DataHealth { corrupt_files }),
                 flushes: Mutex::new(HashMap::new()),
+                pending_file: Mutex::new(startup_file),
             });
 
             // 自动备份：后台线程执行，距上次自动备份超过 24 小时才生成，不阻塞启动
@@ -1149,6 +1211,10 @@ pub fn run() {
             notes_search,
             notes_import_markdown,
             notes_export_markdown,
+            external_open,
+            external_save,
+            external_stat,
+            external_take_pending,
             notes_save_image_bytes,
             notes_import_image,
             notes_trash_list,

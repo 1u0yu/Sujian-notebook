@@ -5,6 +5,13 @@
 ## [Unreleased]
 
 ### Added
+- 第三阶段：`.md` 文件打开器（Typora 风格）
+  - **后端外部文件读写**：新增 `src-tauri/src/external.rs`（8 项单测）：`.md / .markdown / .mdown / .mkd` 校验与 50 MB 上限；`decode_bytes` 自动识别 UTF-8（含 BOM）与 GBK / GB18030 等编码（新增依赖 `encoding_rs`、`chardetng`）；保留原文件换行符（CRLF / LF）与编码写回；`save_file` 校验文件修改时间，外部有改动时返回 `code = "conflict"`（除非强制覆盖）；`stat_file` 供外部修改检测；`find_markdown_arg` 从命令行 / 单实例参数解析待打开文件
+  - **Tauri 集成**：新增命令 `external_open / external_save / external_stat / external_take_pending`；`external_open` 自动把文件所在目录加入 asset 协议作用域以加载相对路径图片；`tauri-plugin-single-instance` 收到新实例的 `.md` 参数时写入待打开状态并向主窗口广播 `external-open-file`；启动参数中的 `.md` 文件通过 `external_take_pending` 取出；`tauri.conf.json` 的 `bundle.fileAssociations` 注册 `.md` / `.markdown`（安装版生效）；便签导入改用自动编码识别，支持导入 GBK 等编码的 Markdown
+  - **外部文档视图**（`src/features/external/FileDocument.tsx`）：全宽编辑/预览切换、格式栏与大纲侧栏、按文件目录解析相对图片、字数与编码/换行状态栏；`Ctrl+S` 与退出/关闭前保存；未保存修改在返回便签、切换文件或重新载入前弹窗询问（保存 / 放弃 / 取消）；定时轮询与窗口聚焦检测外部修改并显示「重新载入」提示条；保存遇到外部改动时询问是否覆盖；「导入为便签」把当前文件复制进便签库并归入当前分组
+  - **入口与最近文件**：侧栏底部新增打开文件按钮与最近打开菜单（`src/features/external/recent.ts`，`localStorage` 保存最近 8 条、支持清除记录）；`Ctrl+O` 打开文件对话框；`useMarkdownFileDrop` 接收拖入窗口的 `.md` 文件；主窗口标题栏显示当前外部文档名；外部视图激活时屏蔽便签快捷键与图片拖放
+  - **图片相对路径**：`resolveImageSrc`、`MarkdownEditor`、`MarkdownPreview` / `MarkdownPreviewLazy` 支持 `baseDir`，外部文档中的相对路径与绝对路径图片按文件所在目录解析；新增 `tests/unit/imageSrc.test.ts` 2 项与 `tests/unit/recent.test.ts` 2 项
+  - **实测**（临时 Vite + 浏览器挂载主窗口并 mock Tauri 命令）：打开文件、编辑与 Ctrl+S 保存（保留 CRLF/UTF-8 与 LF/GBK）、外部修改提示与重新载入、冲突覆盖确认、预览端相对图片解析、导入为便签、最近文件菜单与 Ctrl+O、未保存退出/切换询问（含取消后标题栏恢复）、拖放/系统事件入口与 `flush-notes` 保存均通过
 - 第二阶段收尾：大纲侧栏、公式与图表
   - **大纲侧栏**：新增 `src/features/markdown/outline.ts`（`extractOutline` 提取 ATX 与 Setext 标题、忽略围栏代码块、清理行内标记并记录行号/字符偏移）与 `tests/unit/outline.test.ts`（5 项）；主窗口编辑区右侧新增 `.editor-outline` 面板（层级缩进、标题过长省略、`localStorage` 记忆开关 `sujian-outline`、无标题时不显示），工具栏新增大纲按钮；点击条目编辑态经 `MarkdownEditorHandle.goToOffset` 定位光标，预览态滚动到对应标题
   - **KaTeX 公式**：新增依赖 `remark-math`、`rehype-katex`、`katex`；预览端支持行内 `$...$` 与块级 `$$...$$` 公式；编辑态对非活动行渲染行内公式与单行 `$$...$$`（KaTeX widget，点击还原源码），多行 `$$` 块保持源码；新增 `src/features/editor/math.ts`（`findInlineMath` 识别公式并排除货币金额与转义 `\$`）与 `tests/unit/math.test.ts`（5 项）；`preserveSoftLineBreaks` 跳过 `$$` 公式块并补 1 项单测

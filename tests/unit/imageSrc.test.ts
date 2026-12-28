@@ -27,6 +27,24 @@ describe("resolveImageSrc", () => {
   it("leaves relative paths outside assets/ unchanged", () => {
     expect(resolveImageSrc("images/a.png", "/data", convert)).toBe("images/a.png");
   });
+  it("resolves relative paths against an external file base dir", () => {
+    const src = resolveImageSrc("./pic.png", "/data", convert, "D:\\docs\\notes");
+    expect(src).toBe("asset://localhost/D:/docs/notes/pic.png");
+    expect(resolveImageSrc("images/a.png", "/data", convert, "D:/docs/notes/")).toBe(
+      "asset://localhost/D:/docs/notes/images/a.png",
+    );
+    expect(resolveImageSrc("assets/a.png", "/data", convert, "D:/docs")).toBe(
+      "asset://localhost/D:/docs/assets/a.png",
+    );
+  });
+  it("converts absolute image paths when a base dir is provided", () => {
+    expect(resolveImageSrc("C:\\pics\\a.png", undefined, convert, "D:/docs")).toBe(
+      "asset://localhost/C:/pics/a.png",
+    );
+    expect(resolveImageSrc("https://example.com/a.png", undefined, convert, "D:/docs")).toBe(
+      "https://example.com/a.png",
+    );
+  });
 });
 
 describe("isImageFile", () => {
