@@ -338,9 +338,12 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
     };
   }, [doc]);
 
+  const outlineVisible = showOutline && outline.length > 0;
+
   return (
-    <div className="file-doc">
+    <div className={`file-doc${outlineVisible ? " has-outline" : ""}`}>
       <div className="file-doc-header">
+        <div className="file-doc-header-inner">
         <button type="button" className="btn file-back-btn" onClick={requestExit} title="返回便签列表">
           <IconChevron size={13} style={{ transform: "rotate(180deg)" }} />
           返回便签
@@ -404,6 +407,7 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
         >
           {importing ? "导入中…" : "导入为便签"}
         </button>
+        </div>
       </div>
 
       {externalChanged && (
@@ -450,7 +454,7 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
             </div>
           )}
         </div>
-        {showOutline && outline.length > 0 && (
+        {outlineVisible && (
           <aside className="editor-outline" aria-label="大纲">
             <div className="outline-title">大纲</div>
             <nav className="outline-list">
@@ -471,16 +475,18 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
         )}
       </div>
 
-      <div className="editor-footer">
-        <span>{countWords(content)} 字</span>
-        {doc && (
-          <span>
-            {doc.encoding.toUpperCase()} · {doc.eol === "\r\n" ? "CRLF" : "LF"}
+      <div className="editor-footer file-doc-footer">
+        <div className="file-doc-footer-inner">
+          <span>{countWords(content)} 字</span>
+          {doc && (
+            <span>
+              {doc.encoding.toUpperCase()} · {doc.eol === "\r\n" ? "CRLF" : "LF"}
+            </span>
+          )}
+          <span className="save-state">
+            {dirty ? "有未保存修改（Ctrl+S 保存）" : saveHint === "saved" ? "已保存到文件" : ""}
           </span>
-        )}
-        <span className="save-state">
-          {dirty ? "有未保存修改（Ctrl+S 保存）" : saveHint === "saved" ? "已保存到文件" : ""}
-        </span>
+        </div>
       </div>
 
       {pending && (

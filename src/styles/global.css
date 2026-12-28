@@ -2327,12 +2327,17 @@ button:focus-visible {
   text-overflow: ellipsis;
 }
 .file-doc-header {
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.file-doc-header-inner {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px 10px 24px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
 }
 .file-back-btn {
   height: 30px;
@@ -2405,7 +2410,9 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 10px 24px 0;
+  width: calc(100% - 48px);
+  max-width: 1000px;
+  margin: 10px auto 0;
   padding: 6px 10px 6px 14px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
@@ -2420,10 +2427,28 @@ button:focus-visible {
   font-size: 12px;
 }
 .file-doc .editor-format-row {
-  padding-top: 10px;
+  padding: 10px 24px 8px;
+  justify-content: center;
 }
 .file-doc .editor-content {
   padding-top: 12px;
+}
+.file-doc-footer {
+  padding: 0 24px 10px;
+}
+.file-doc-footer-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+/* 大纲侧栏展开时（宽 172px + 间距 12px），顶部功能栏、格式栏与底栏同步让出右侧空间，与正文列保持同一中轴 */
+.file-doc.has-outline .file-doc-header,
+.file-doc.has-outline .editor-format-row,
+.file-doc.has-outline .file-doc-footer {
+  padding-right: 208px;
 }
 
 /* 打开文件 / 最近文件菜单 */
