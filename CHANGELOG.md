@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Added
 - 第三阶段：`.md` 文件打开器（Typora 风格）
   - **后端外部文件读写**：新增 `src-tauri/src/external.rs`（8 项单测）：`.md / .markdown / .mdown / .mkd` 校验与 50 MB 上限；`decode_bytes` 自动识别 UTF-8（含 BOM）与 GBK / GB18030 等编码（新增依赖 `encoding_rs`、`chardetng`）；保留原文件换行符（CRLF / LF）与编码写回；`save_file` 校验文件修改时间，外部有改动时返回 `code = "conflict"`（除非强制覆盖）；`stat_file` 供外部修改检测；`find_markdown_arg` 从命令行 / 单实例参数解析待打开文件

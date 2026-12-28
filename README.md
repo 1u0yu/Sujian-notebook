@@ -111,10 +111,10 @@ cargo fmt --check
 
 在 Windows 本机执行 `npm run tauri build`，产物：
 
-- 安装包：`src-tauri/target/release/bundle/nsis/Sujian_0.1.0_x64-setup.exe`（NSIS，简体中文，按用户安装，无需管理员权限）
+- 安装包：`src-tauri/target/release/bundle/nsis/Sujian_0.1.1_x64-setup.exe`（NSIS，简体中文，按用户安装，无需管理员权限）
 - 免安装版：`src-tauri/target/release/sujian.exe`（与同目录的 `WebView2Loader.dll` 放在一起即可直接运行）
 
-推送到 `v*` 标签（例如 `git tag v0.1.0 && git push origin v0.1.0`）时，GitHub Actions 的 [Release 工作流](.github/workflows/release.yml) 会自动构建并创建草稿 Release，可在 GitHub 上检查后手动发布。
+推送到 `v*` 标签（例如 `git tag v0.1.1 && git push origin v0.1.1`）时，GitHub Actions 的 [Release 工作流](.github/workflows/release.yml) 会自动构建并创建草稿 Release，可在 GitHub 上检查后手动发布。
 
 ### 默认快捷键
 
