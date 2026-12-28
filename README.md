@@ -13,7 +13,7 @@
 
 ## 截图
 
-| 主窗口 · 便签（深色） | 主窗口 · 脑图（深色） |
+| 主窗口 · 便签（即时预览） | 主窗口 · 脑图 |
 | --- | --- |
 | ![主窗口 · 便签](docs/images/main-notes.png) | ![主窗口 · 脑图](docs/images/main-board.png) |
 
@@ -21,7 +21,9 @@
 | --- | --- |
 | ![快捷便签](docs/images/quick-note.png) | ![主窗口 · 浅色模式](docs/images/light-mode.png) |
 
-![主题色设置](docs/images/theme-colors.png)
+| 外部文档打开器（`.md` 文件） | 设置（主题、背景与备份） |
+| --- | --- |
+| ![外部文档打开器](docs/images/file-document.png) | ![设置](docs/images/theme-colors.png) |
 
 > 截图位于 `docs/images/`，录制说明见 [docs/images/README.md](docs/images/README.md)。
 
