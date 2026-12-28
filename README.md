@@ -92,6 +92,8 @@ npm run build        # 仅构建前端（tsc + vite build）
 npm run test         # 前端单元测试（Vitest）
 ```
 
+Windows 上也可以直接运行根目录的 `dev.cmd`（PowerShell 中执行 `.\dev.cmd`，或双击运行）启动开发版：脚本会自动把 Rust 工具链目录 `%USERPROFILE%\.cargo\bin` 加入 PATH，缺少 `node_modules` 时先安装依赖，再把参数透传给 `npm run tauri dev`。
+
 后端测试与检查：
 
 ```bash
@@ -157,6 +159,7 @@ Markdown 正文里的图片以相对路径引用：`![alt](assets/<便签id>/<�
 ```text
 sujian/
 ├── index.html                 前端入口（含首帧主题脚本）
+├── dev.cmd                    Windows 开发模式启动脚本（自动补充 Rust 工具链 PATH）
 ├── package.json / tsconfig.json / vite.config.ts
 ├── src/                       前端（React + TS）
 │   ├── main.tsx / App.tsx     入口；按窗口 label 挂载主窗口 / 快捷便签 / 磁贴

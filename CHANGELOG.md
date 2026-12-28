@@ -16,6 +16,7 @@
   - 工具栏新增「折叠全部 / 展开全部」按钮；选中卡片后支持 `Enter` 编辑、`Delete`/`Backspace` 删除
   - 新增纯函数 `setAllCollapsed`、`cardColor` 自定义色支持与对应单测；后端新增 `NODE_COLORS` 与规范化测试
 - 快捷便签窗口改为透明圆角窗口（14px 圆角）；磁贴与迷你树磁贴同步启用透明背景，使既有 10px 圆角与阴影生效；macOS 开启 `macOSPrivateApi` 以支持透明窗口
+- 新增 Windows 开发启动脚本 `dev.cmd`：自动把 `%USERPROFILE%\.cargo\bin` 加入 PATH，缺少 `node_modules` 时先执行 `npm install`，再运行 `npm run tauri dev` 并透传参数
 
 ### Changed
 - 主窗口标题栏中间区域的空白处现在也可拖动窗口/双击最大化：`.titlebar-center` 空白部分事件穿透到标题栏，仅其中的视图切换控件拦截鼠标事件；修复双击视图切换按钮误触发最大化
