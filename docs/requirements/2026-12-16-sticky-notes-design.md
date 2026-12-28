@@ -302,5 +302,5 @@ sujian/
 
 1. **格式命令纯函数**（`src/features/editor/format.ts`）：`applyFormat(doc, from, to, action)` 返回新文档与新选区，不依赖 CodeMirror；覆盖加粗/斜体/删除线/行内代码（选区内外标记均可反向取消，斜体与粗体 `**` 歧义按星号层数判断）、链接（选中文字作标签，占位「链接地址」选中待替换）、H1～H6（同级再次切换取消、不同级替换）、引用、无序/有序列表（有序列表自动编号）与代码块（整块围栏包裹/解包，空行插入模板）。
 2. **编辑器接入**（`MarkdownEditor.tsx`）：句柄新增 `applyFormat`；格式快捷键经 `keymap` 优先于默认键位注册（`Ctrl+B/I/Shift+X/E/K`、`Ctrl+1..6`、`Ctrl+Shift+Q/8/7/K`），`view.composing` 时不拦截；通过最小 diff 派发变更并设置新选区，保留撤销历史与图片即时预览。
-3. **界面**（`FormatBar.tsx`、`MainWindow.tsx`、`QuickNote.tsx`、`global.css`）：主窗口编辑模式在工具栏下方显示横向格式栏（`--bg-track` 轨道 + 1px 描边）；快捷便签编辑模式在右侧显示低透明度竖排格式栏（`.quick-format-rail`，默认 0.38 透明度、悬停展开、可滚动、预览模式不渲染），正文右侧预留 42px 内边距；按钮 `onMouseDown` 阻止默认以保持编辑器焦点与选区。
+3. **界面**（`FormatBar.tsx`、`MainWindow.tsx`、`QuickNote.tsx`、`global.css`）：主窗口编辑模式在工具栏下方显示横向格式栏（`--bg-track` 轨道 + 1px 描边）；快捷便签编辑模式在右侧显示竖排格式栏（`.quick-format-rail`，同样使用 `--bg-track` 半透明轨道 + 细描边、无投影，按钮图标使用主题色 `--accent`；默认 0.55 透明度、悬停便签升至 0.8、悬停格式栏展开为 1，可滚动，预览模式不渲染），正文右侧预留 42px 内边距；按钮 `onMouseDown` 阻止默认以保持编辑器焦点与选区；格式按钮悬停为 `--bg-elevated` 浮起块 + 主题色文字与细描边，按下为 `--accent-soft` 淡底（与分段控件选中态同语言）。
 4. **测试状态**：`vitest` 10 个文件 91 项通过（新增 `format.test.ts` 16 项）；`tsc --noEmit` 与 `vite build` 通过；桌面窗口内的实际交互尚未目视确认。
