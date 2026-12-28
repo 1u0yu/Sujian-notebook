@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Added
+- 即时预览升级（Typora 式编辑态渲染）：
+  - 新增 `src/features/editor/livePreview.ts`（CodeMirror 6 ViewPlugin）：光标或选区所在行显示原始 Markdown，其余行隐藏语法标记并呈现排版效果——标题 `#`（含尾部/前导空格与 Setext 下划线）、加粗/斜体/删除线标记、行内代码反引号、链接 `[]()` 与 URL；引用块隐藏 `>` 并显示主题色左边框与淡底；无序列表把 `-` 渲染为圆点、有序列表编号使用主题色；任务列表 `[ ]`/`[x]` 渲染为可点击复选框（点击就地切换并写回文档）；分隔线渲染为横线（点击恢复源码）；围栏代码块显示背景卡片并按语言着色关键字/字符串/数字/注释；链接在编辑态 `Ctrl+点击` 用系统浏览器打开；中文输入法组合态与跨行选区不隐藏当前行标记
+  - 新增 `src/features/editor/codeHighlight.ts` 轻量单行代码着色纯函数与 `tests/unit/codeHighlight.test.ts`（5 项单测）；预览端 `MarkdownPreview.tsx` 复用同一着色函数渲染围栏代码块（`tok-*` 类），编辑态与预览端颜色一致（新增 `--code-keyword / --code-string / --code-number / --code-comment` 浅色/深色变量）
+  - 编辑器标题字号调整为 H1 1.6em / H2 1.35em / H3 1.18em / H4 1.06em，H5/H6 使用次级文字色
 - Markdown 格式快捷编辑：
   - 新增 `src/features/editor/format.ts`：纯函数实现加粗、斜体、删除线、行内代码、链接、H1～H6 标题、引用、无序/有序列表与代码块的添加与取消（选区包裹/反向取消、行前缀整行切换、代码块整块包裹/解包，保持选区与光标位置），`tests/unit/format.test.ts` 16 项单测
   - `MarkdownEditor` 句柄新增 `applyFormat`，注册格式快捷键（`Ctrl+B/I/Shift+X/E/K`、`Ctrl+1..6`、`Ctrl+Shift+Q/8/7/K`），输入法组合态不拦截；主窗口、快捷便签、磁贴与脑图编辑覆盖层通用

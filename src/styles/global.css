@@ -27,6 +27,10 @@
   --overlay: rgba(15, 23, 42, 0.32);
   --code-bg: rgba(15, 23, 42, 0.05);
   --mark-bg: #fde68a;
+  --code-keyword: #7c3aed;
+  --code-string: #0f766e;
+  --code-number: #b45309;
+  --code-comment: #8a94a6;
 }
 
 :root[data-theme="dark"] {
@@ -49,6 +53,10 @@
   --overlay: rgba(2, 6, 16, 0.6);
   --code-bg: rgba(255, 255, 255, 0.06);
   --mark-bg: rgba(250, 204, 21, 0.3);
+  --code-keyword: #c4b5fd;
+  --code-string: #5eead4;
+  --code-number: #fdba74;
+  --code-comment: #7f8a9c;
 }
 
 /* 背景主题：预设只覆盖 --app-bg（纯色或渐变），半透明面板表面自动适配。
@@ -1940,6 +1948,89 @@ button:focus-visible {
   content: "图片无法加载";
   font-size: 12px;
   color: var(--danger);
+}
+
+/* 即时预览（Typora 式）：非光标行隐藏 Markdown 标记后的排版效果 */
+.cm-editor .cm-line.cm-quote-line {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-secondary);
+  padding-left: 12px;
+  padding-right: 10px;
+  border-radius: 0 6px 6px 0;
+}
+.cm-editor .cm-line.cm-codeblock-line {
+  background: var(--code-bg);
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.cm-editor .cm-line.cm-codeblock-line:not(.cm-codeblock-fence) {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.cm-editor .cm-line.cm-codeblock-fence {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.cm-editor .cm-line.cm-codeblock-open {
+  border-radius: 8px 8px 0 0;
+  padding-top: 2px;
+}
+.cm-editor .cm-line.cm-codeblock-close {
+  border-radius: 0 0 8px 8px;
+  padding-bottom: 2px;
+}
+.cm-inline-code {
+  background: var(--code-bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.cm-link-text {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cm-list-bullet {
+  color: var(--accent);
+  font-weight: 700;
+}
+.cm-list-number {
+  color: var(--accent);
+  font-weight: 600;
+}
+.cm-task-checkbox {
+  margin: 0 6px 0 2px;
+  vertical-align: -2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.cm-hr-widget {
+  display: inline-block;
+  width: 100%;
+  height: 0;
+  border-top: 1px solid var(--border-strong);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.cm-code-keyword,
+.markdown-body .tok-keyword {
+  color: var(--code-keyword);
+  font-weight: 600;
+}
+.cm-code-string,
+.markdown-body .tok-string {
+  color: var(--code-string);
+}
+.cm-code-number,
+.markdown-body .tok-number {
+  color: var(--code-number);
+}
+.cm-code-comment,
+.markdown-body .tok-comment {
+  color: var(--code-comment);
+  font-style: italic;
 }
 
 /* ---------- 回收站 ---------- */

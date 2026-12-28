@@ -27,6 +27,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { parseMarkdownImage } from "../markdown/imageMarkdown";
 import { resolveImageSrc } from "../markdown/imageSrc";
 import { applyFormat, type FormatAction } from "./format";
+import { livePreview } from "./livePreview";
 
 export interface MarkdownEditorProps {
   value: string;
@@ -153,10 +154,11 @@ const imageLivePreview = ViewPlugin.fromClass(
 );
 
 const markdownHighlight = HighlightStyle.define([
-  { tag: t.heading1, fontSize: "1.5em", fontWeight: "700" },
-  { tag: t.heading2, fontSize: "1.28em", fontWeight: "700" },
-  { tag: t.heading3, fontSize: "1.12em", fontWeight: "700" },
-  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: "700" },
+  { tag: t.heading1, fontSize: "1.6em", fontWeight: "700" },
+  { tag: t.heading2, fontSize: "1.35em", fontWeight: "700" },
+  { tag: t.heading3, fontSize: "1.18em", fontWeight: "700" },
+  { tag: t.heading4, fontSize: "1.06em", fontWeight: "700" },
+  { tag: [t.heading5, t.heading6], fontWeight: "700", color: "var(--text-secondary)" },
   { tag: t.strong, fontWeight: "700" },
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through", color: "var(--text-muted)" },
@@ -313,6 +315,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           contentAttributes,
           cmPlaceholder(placeholder ?? ""),
           dataDirCompartment.of(dataDirFacet.of(dataDir)),
+          livePreview,
           imageLivePreview,
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {

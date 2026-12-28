@@ -304,3 +304,12 @@ sujian/
 2. **编辑器接入**（`MarkdownEditor.tsx`）：句柄新增 `applyFormat`；格式快捷键经 `keymap` 优先于默认键位注册（`Ctrl+B/I/Shift+X/E/K`、`Ctrl+1..6`、`Ctrl+Shift+Q/8/7/K`），`view.composing` 时不拦截；通过最小 diff 派发变更并设置新选区，保留撤销历史与图片即时预览。
 3. **界面**（`FormatBar.tsx`、`MainWindow.tsx`、`QuickNote.tsx`、`global.css`）：主窗口编辑模式在工具栏下方显示横向格式栏（`--bg-track` 轨道 + 1px 描边）；快捷便签编辑模式在右侧显示竖排格式栏（`.quick-format-rail`，同样使用 `--bg-track` 半透明轨道 + 细描边、无投影，按钮图标使用主题色 `--accent`；默认 0.55 透明度、悬停便签升至 0.8、悬停格式栏展开为 1，可滚动，预览模式不渲染），正文右侧预留 42px 内边距；按钮 `onMouseDown` 阻止默认以保持编辑器焦点与选区；格式按钮悬停为 `--bg-elevated` 浮起块 + 主题色文字与细描边，按下为 `--accent-soft` 淡底（与分段控件选中态同语言）。
 4. **测试状态**：`vitest` 10 个文件 91 项通过（新增 `format.test.ts` 16 项）；`tsc --noEmit` 与 `vite build` 通过；桌面窗口内的实际交互尚未目视确认。
+
+## 19. 迭代记录（2026-12-28）：第二阶段——即时预览升级（编辑器侧）
+
+1. **即时预览插件**（`src/features/editor/livePreview.ts`）：CM6 `ViewPlugin` 根据选区计算「活动行」（光标与选区覆盖的所有行）；活动行保持原始 Markdown，其余行用 `Decoration.replace` 隐藏标记、`Decoration.mark` 添加样式、`Decoration.line` 添加整行样式：
+   - 标题：隐藏 `HeaderMark`（ATX 开头的 `#` + 后随空格、结尾 `#` + 前导空格；Setext 下划线随标题整块判断活动态）；字号在 `markdownHighlight` 中调整为 1.6 / 1.35 / 1.18 / 1.06em。
+   - 行内：隐藏 `EmphasisMark`、`StrikethroughMark`、`InlineCode` 的 `CodeMark`（内部加 `.cm-inline-code` 淡底圆角）、`Link` 的 `LinkMark`/`URL`（标签文本加 `.cm-link-text` 主题色下划线，`Ctrl+点击` 经 `openUrl` 打开 http/https/mailto）；`Image` 子树跳过，避免与既有图片即时预览插件冲突。
+   - 块级：`Blockquote` 行加 `.cm-quote-line`（主题色左边框 + `--accent-soft` 淡底），非活动行隐藏 `QuoteMark`；`BulletList` 的 `ListMark` 替换为圆点 widget，任务列表隐藏 `-` 并把 `TaskMarker` 替换为可点击复选框 widget（`dispatch` 切换 `[ ]`/`[x]`），有序列表编号加 `.cm-list-number`；`HorizontalRule` 替换为横线 widget（点击恢复源码）；`FencedCode` 行加 `.cm-codeblock-line`（首尾围栏 `.cm-codeblock-fence`/`-open`/`-close`，内部行圆角与等宽字体）。
+2. **代码着色**（`src/features/editor/codeHighlight.ts`）：`tokenizeCodeLine(line, offset, language)` 单行扫描注释（按语言区分 `//`、`/* */` 与 `#`）、字符串（单/双/反引号，支持转义）、数字与常见关键字；编辑态对围栏代码块内部行逐行添加 `.cm-code-*` mark，预览端 `MarkdownPreview.tsx` 的 `code` 组件复用同一函数渲染 `tok-*` span；新增 `--code-keyword / --code-string / --code-number / --code-comment` 主题变量。
+3. **测试状态**：`vitest` 11 个文件 96 项通过（新增 `codeHighlight.test.ts` 5 项）；`tsc --noEmit` 与 `vite build` 通过；编辑器与预览的实际交互尚未目视确认。公式（KaTeX）依赖安装被权限拦截，Mermaid 图表与大纲侧栏留待第二阶段后续迭代。

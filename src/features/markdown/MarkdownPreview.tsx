@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -7,6 +7,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { resolveImageSrc } from "./imageSrc";
 import { preserveSoftLineBreaks } from "../notes/noteUtils";
+import { tokenizeCodeLine } from "../editor/codeHighlight";
 
 /**
  * 允许常见 Markdown 扩展（表格、删除线、任务列表、图片 title 等），
@@ -31,6 +32,31 @@ interface MarkdownPreviewProps {
   content: string;
   dataDir?: string;
   className?: string;
+}
+
+function highlightCodeBlock(text: string, language: string): ReactNode[] {
+  const lines = text.replace(/\n$/, "").split("\n");
+  return lines.map((line, lineIndex) => {
+    const tokens = tokenizeCodeLine(line, 0, language);
+    const parts: ReactNode[] = [];
+    let cursor = 0;
+    tokens.forEach((token, tokenIndex) => {
+      if (token.from > cursor) parts.push(line.slice(cursor, token.from));
+      parts.push(
+        <span key={tokenIndex} className={`tok-${token.kind}`}>
+          {line.slice(token.from, token.to)}
+        </span>,
+      );
+      cursor = token.to;
+    });
+    if (cursor < line.length) parts.push(line.slice(cursor));
+    return (
+      <Fragment key={lineIndex}>
+        {parts}
+        {lineIndex < lines.length - 1 ? "\n" : null}
+      </Fragment>
+    );
+  });
 }
 
 export default function MarkdownPreview({ content, dataDir, className }: MarkdownPreviewProps) {
@@ -66,6 +92,23 @@ export default function MarkdownPreview({ content, dataDir, className }: Markdow
         <a href={href} {...rest}>
           {children}
         </a>
+      );
+    },
+    code({ className, children, ...rest }) {
+      const text = typeof children === "string" ? children : Array.isArray(children) ? children.join("") : "";
+      const langMatch = /language-([\w+-]+)/.exec(className ?? "");
+      const isBlock = Boolean(langMatch) || text.includes("\n");
+      if (!isBlock) {
+        return (
+          <code className={className} {...rest}>
+            {children}
+          </code>
+        );
+      }
+      return (
+        <code className={className} {...rest}>
+          {highlightCodeBlock(text, langMatch?.[1] ?? "")}
+        </code>
       );
     },
   };
