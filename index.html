@@ -20,12 +20,47 @@
         var hex = /^#[0-9a-fA-F]{6}$/;
         var from = localStorage.getItem("sujian-bg-from");
         var to = localStorage.getItem("sujian-bg-to");
-        from = hex.test(from || "") ? from : "#e8f0fb";
-        to = hex.test(to || "") ? to : "#f3e8ff";
-        document.documentElement.style.setProperty(
-          "--custom-bg",
-          from === to ? from : "linear-gradient(135deg, " + from + " 0%, " + to + " 100%)"
-        );
+        from = hex.test(from || "") ? from.toLowerCase() : "#e8f0fb";
+        to = hex.test(to || "") ? to.toLowerCase() : "#f3e8ff";
+        // 自定义背景：起止色作底（深色用混入深色底的 -d 版本），三团光斑取起始 / 中段 / 尾色
+        // （深色用低饱和氛围色 -d 版本）。取值与 src/features/settings/theme.ts 的
+        // DARK_BASE_MIX / AMBIENT_SATURATION / AMBIENT_LIGHTNESS 一致，由 tests/unit/theme.test.ts 校验。
+        var ch = function (h) {
+          var n = parseInt(h.slice(1), 16);
+          return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        };
+        var mix = function (a, b, t) {
+          return a.map(function (v, i) {
+            return Math.round(v + (b[i] - v) * t);
+          });
+        };
+        var ambient = function (rgb) {
+          var r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+          var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+          var h = d === 0 ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+          h *= 60;
+          if (h < 0) h += 360;
+          var s = d === 0 ? 0 : 0.35, l = 0.3;
+          var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+          var p = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+          return p.map(function (v) {
+            return Math.round((v + m) * 255);
+          });
+        };
+        var hexOf = function (rgb) {
+          return "#" + rgb.map(function (v) { return (v < 16 ? "0" : "") + v.toString(16); }).join("");
+        };
+        var fa = ch(from), ta = ch(to);
+        var glows = [fa, mix(fa, ta, 0.5), ta];
+        var style = document.documentElement.style;
+        style.setProperty("--custom-from", from);
+        style.setProperty("--custom-to", to);
+        style.setProperty("--custom-from-d", hexOf(mix(ch("#0f1014"), fa, 0.08)));
+        style.setProperty("--custom-to-d", hexOf(mix(ch("#16131a"), ta, 0.08)));
+        for (var i = 0; i < glows.length; i++) {
+          style.setProperty("--custom-glow-" + (i + 1), glows[i].join(" "));
+          style.setProperty("--custom-glow-" + (i + 1) + "-d", ambient(glows[i]).join(" "));
+        }
       } catch (e) {}
     </script>
   </head>

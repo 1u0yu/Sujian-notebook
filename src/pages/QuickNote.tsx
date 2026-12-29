@@ -294,7 +294,7 @@ export function QuickNote({ dataDir }: { dataDir?: string }) {
       >
         <span className="quick-brand">
           <span className="brand-dot" />
-          快捷便签
+          便签
         </span>
         <span className="quick-header-spacer" />
         <button
@@ -371,7 +371,7 @@ export function QuickNote({ dataDir }: { dataDir?: string }) {
 
       <div className="quick-footer">
         <span className="quick-hint">
-          {saveHint === "saved" ? "已自动保存 · 存入未分组" : "自动保存到未分组 · 可同时开多条"}
+          {saveHint === "saved" ? "已保存" : "自动保存 · 未分组"}
         </span>
         <span>{note ? countWords(note.content) : 0} 字</span>
       </div>

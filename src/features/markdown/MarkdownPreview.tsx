@@ -1,4 +1,14 @@
-import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  isValidElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { Root, RootContent } from "mdast";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
@@ -34,6 +44,13 @@ const sanitizeSchema = {
 };
 
 const CALLOUT_PATTERN = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
+
+type MarkdownProps = ComponentProps<typeof ReactMarkdown>;
+const REMARK_PLUGINS: NonNullable<MarkdownProps["remarkPlugins"]> = [remarkGfm, remarkMath, remarkCallouts];
+const REHYPE_PLUGINS: NonNullable<MarkdownProps["rehypePlugins"]> = [
+  [rehypeSanitize, sanitizeSchema],
+  rehypeKatex,
+];
 
 /** 把 GitHub / Typora 风格的 `> [!NOTE]` 提示块转换为带类型样式的 blockquote。 */
 function remarkCallouts() {
@@ -82,6 +99,7 @@ interface MarkdownPreviewProps {
   /** 外部 Markdown 文件所在目录：相对路径图片按该目录解析 */
   baseDir?: string;
   className?: string;
+  style?: CSSProperties;
 }
 
 function highlightCodeBlock(text: string, language: string): ReactNode[] {
@@ -174,10 +192,59 @@ function MermaidDiagram({ code }: { code: string }) {
   );
 }
 
-export default function MarkdownPreview({ content, dataDir, baseDir, className }: MarkdownPreviewProps) {
+export default function MarkdownPreview({ content, dataDir, baseDir, className, style }: MarkdownPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // 便签按行随手记录：段内单换行在 Markdown 里会被折叠成空格，渲染前补成硬换行以保留原本的行
   const rendered = useMemo(() => preserveSoftLineBreaks(content || ""), [content]);
+  // 仅在目录变化时重建自定义组件，避免父组件重渲染时 ReactMarkdown 卸载重挂整个预览 DOM
+  const components = useMemo<Components>(
+    () => ({
+      img({ src, alt, ...rest }) {
+        const resolved = resolveImageSrc(typeof src === "string" ? src : "", dataDir, convertFileSrc, baseDir);
+        return <img src={resolved} alt={alt ?? ""} loading="lazy" draggable={false} {...rest} />;
+      },
+      a({ href, children, ...rest }) {
+        return (
+          <a href={href} {...rest}>
+            {children}
+          </a>
+        );
+      },
+      pre({ children, ...rest }) {
+        const child = isValidElement<{ className?: string | string[]; children?: ReactNode }>(children)
+          ? children
+          : null;
+        const childClass = child
+          ? Array.isArray(child.props.className)
+            ? child.props.className.join(" ")
+            : (child.props.className ?? "")
+          : "";
+        if (/\blanguage-mermaid\b/.test(childClass)) {
+          const raw = typeof child?.props.children === "string" ? child.props.children : "";
+          return <MermaidDiagram code={raw.replace(/\n$/, "")} />;
+        }
+        return <pre {...rest}>{children}</pre>;
+      },
+      code({ className, children, ...rest }) {
+        const text = typeof children === "string" ? children : Array.isArray(children) ? children.join("") : "";
+        const langMatch = /language-([\w+-]+)/.exec(className ?? "");
+        const isBlock = Boolean(langMatch) || text.includes("\n");
+        if (!isBlock) {
+          return (
+            <code className={className} {...rest}>
+              {children}
+            </code>
+          );
+        }
+        return (
+          <code className={className} {...rest}>
+            {highlightCodeBlock(text, langMatch?.[1] ?? "")}
+          </code>
+        );
+      },
+    }),
+    [dataDir, baseDir],
+  );
 
   // 外部链接交给系统浏览器/默认程序打开，禁止 webview 内部导航
   useEffect(() => {
@@ -197,57 +264,11 @@ export default function MarkdownPreview({ content, dataDir, baseDir, className }
     return () => root.removeEventListener("click", onClick);
   }, []);
 
-  const components: Components = {
-    img({ src, alt, ...rest }) {
-      const resolved = resolveImageSrc(typeof src === "string" ? src : "", dataDir, convertFileSrc, baseDir);
-      return <img src={resolved} alt={alt ?? ""} loading="lazy" draggable={false} {...rest} />;
-    },
-    a({ href, children, ...rest }) {
-      return (
-        <a href={href} {...rest}>
-          {children}
-        </a>
-      );
-    },
-    pre({ children, ...rest }) {
-      const child = isValidElement<{ className?: string | string[]; children?: ReactNode }>(children)
-        ? children
-        : null;
-      const childClass = child
-        ? Array.isArray(child.props.className)
-          ? child.props.className.join(" ")
-          : (child.props.className ?? "")
-        : "";
-      if (/\blanguage-mermaid\b/.test(childClass)) {
-        const raw = typeof child?.props.children === "string" ? child.props.children : "";
-        return <MermaidDiagram code={raw.replace(/\n$/, "")} />;
-      }
-      return <pre {...rest}>{children}</pre>;
-    },
-    code({ className, children, ...rest }) {
-      const text = typeof children === "string" ? children : Array.isArray(children) ? children.join("") : "";
-      const langMatch = /language-([\w+-]+)/.exec(className ?? "");
-      const isBlock = Boolean(langMatch) || text.includes("\n");
-      if (!isBlock) {
-        return (
-          <code className={className} {...rest}>
-            {children}
-          </code>
-        );
-      }
-      return (
-        <code className={className} {...rest}>
-          {highlightCodeBlock(text, langMatch?.[1] ?? "")}
-        </code>
-      );
-    },
-  };
-
   return (
-    <div ref={containerRef} className={`markdown-body${className ? ` ${className}` : ""}`}>
+    <div ref={containerRef} className={`markdown-body${className ? ` ${className}` : ""}`} style={style}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkCallouts]}
-        rehypePlugins={[[rehypeSanitize, sanitizeSchema], rehypeKatex]}
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
         components={components}
       >
         {rendered}

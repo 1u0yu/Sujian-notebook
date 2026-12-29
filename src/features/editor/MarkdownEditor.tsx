@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Compartment, EditorState, Facet } from "@codemirror/state";
 import {
   Decoration,
@@ -26,6 +26,7 @@ import { tags as t } from "@lezer/highlight";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { parseMarkdownImage } from "../markdown/imageMarkdown";
 import { resolveImageSrc } from "../markdown/imageSrc";
+import { EditorContextMenu } from "../../components/EditorContextMenu";
 import { applyFormat, type FormatAction } from "./format";
 import { livePreview } from "./livePreview";
 
@@ -170,7 +171,7 @@ const markdownHighlight = HighlightStyle.define([
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through", color: "var(--text-muted)" },
   { tag: t.monospace, fontFamily: "var(--font-mono)", fontSize: "0.92em" },
-  { tag: [t.link, t.url], color: "var(--accent)" },
+  { tag: [t.link, t.url], color: "var(--accent-text)" },
   { tag: t.processingInstruction, color: "var(--text-muted)" },
   { tag: t.quote, color: "var(--text-secondary)" },
   { tag: t.contentSeparator, color: "var(--text-muted)" },
@@ -293,6 +294,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   function MarkdownEditor({ value, dataDir, baseDir, placeholder, onChange, onBlur, onPasteImages }, ref) {
     const hostRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
+    const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+    const closeContextMenu = useCallback(() => setContextMenu(null), []);
     const onChangeRef = useRef(onChange);
     const onBlurRef = useRef(onBlur);
     const onPasteRef = useRef(onPasteImages);
@@ -338,6 +341,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             }
           }),
           EditorView.domEventHandlers({
+            contextmenu(event, view) {
+              const selection = view.state.selection.main;
+              if (selection.empty) return false;
+              event.preventDefault();
+              setContextMenu({ x: event.clientX, y: event.clientY });
+              return true;
+            },
             paste(event) {
               const data = event.clipboardData;
               const hasImage = Array.from(data?.items ?? []).some(
@@ -389,6 +399,93 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       }
     }, [value]);
 
+    const copySelection = useCallback(async (): Promise<boolean> => {
+      const view = viewRef.current;
+      if (!view) return false;
+      const selection = view.state.selection.main;
+      if (selection.empty) return false;
+      const text = view.state.sliceDoc(selection.from, selection.to);
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        try {
+          return document.execCommand("copy");
+        } catch {
+          return false;
+        }
+      }
+    }, []);
+
+    const handleFormatFromMenu = useCallback((action: FormatAction) => {
+      const view = viewRef.current;
+      if (view) applyFormatToView(view, action);
+    }, []);
+
+    const handleCut = useCallback(() => {
+      const view = viewRef.current;
+      if (!view || view.state.selection.main.empty) return;
+      const selection = view.state.selection.main;
+      void copySelection().then((copied) => {
+        if (!copied) return;
+        const current = viewRef.current;
+        if (!current) return;
+        const from = Math.min(selection.from, current.state.doc.length);
+        const to = Math.min(selection.to, current.state.doc.length);
+        current.dispatch({
+          changes: { from, to, insert: "" },
+          selection: { anchor: from },
+          userEvent: "delete.cut",
+        });
+        current.focus();
+      });
+    }, [copySelection]);
+
+    const handlePaste = useCallback(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      const pasteText = (text: string) => {
+        if (!text) return;
+        const current = viewRef.current;
+        if (!current) return;
+        const selection = current.state.selection.main;
+        current.dispatch({
+          changes: { from: selection.from, to: selection.to, insert: text },
+          selection: { anchor: selection.from + text.length },
+          scrollIntoView: true,
+          userEvent: "input.paste",
+        });
+        current.focus();
+      };
+      const clipboard = navigator.clipboard;
+      if (clipboard?.readText) {
+        void clipboard.readText().then(pasteText).catch(() => {
+          const current = viewRef.current;
+          if (!current) return;
+          current.focus();
+          try {
+            document.execCommand("paste");
+          } catch {
+            // 剪贴板不可读时忽略，用户可继续使用 Ctrl+V
+          }
+        });
+      } else {
+        view.focus();
+        try {
+          document.execCommand("paste");
+        } catch {
+          // 剪贴板不可读时忽略，用户可继续使用 Ctrl+V
+        }
+      }
+    }, []);
+
+    const handleSelectAll = useCallback(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+      view.focus();
+    }, []);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -426,6 +523,22 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       [],
     );
 
-    return <div ref={hostRef} className="cm-editor-host" />;
+    return (
+      <>
+        <div ref={hostRef} className="cm-editor-host" />
+        {contextMenu && (
+          <EditorContextMenu
+            x={contextMenu.x}
+            y={contextMenu.y}
+            onFormat={handleFormatFromMenu}
+            onCut={handleCut}
+            onCopy={() => void copySelection()}
+            onPaste={handlePaste}
+            onSelectAll={handleSelectAll}
+            onClose={closeContextMenu}
+          />
+        )}
+      </>
+    );
   },
 );

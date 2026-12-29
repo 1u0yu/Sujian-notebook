@@ -6,6 +6,7 @@ import { FormatBar } from "../../components/FormatBar";
 import { IconChevron, IconEdit, IconEye, IconOutline } from "../../components/Icons";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../editor/MarkdownEditorLazy";
 import { MarkdownPreviewLazy } from "../markdown/MarkdownPreviewLazy";
+import { usePreviewZoom } from "../markdown/usePreviewZoom";
 import { extractOutline, type OutlineItem } from "../markdown/outline";
 import { countWords } from "../notes/noteUtils";
 import { errorMessage, importMarkdown } from "../notes/api";
@@ -100,6 +101,8 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
   const outline = useMemo(() => extractOutline(content), [content]);
+  const wordCount = useMemo(() => countWords(content), [content]);
+  const previewZoom = usePreviewZoom(viewMode === "preview" && Boolean(doc));
 
   const loadFile = useCallback(async (targetPath: string) => {
     setLoading(true);
@@ -317,7 +320,8 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
     if (!doc) return;
     let cancelled = false;
     const check = async () => {
-      if (savingRef.current) return;
+      // 后台隐藏时跳过轮询，避免不必要的磁盘 stat 与跨进程 IPC
+      if (savingRef.current || document.hidden) return;
       try {
         const stat = await statExternalFile(doc.path);
         if (cancelled) return;
@@ -330,11 +334,16 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
     };
     const timer = window.setInterval(() => void check(), 3000);
     const onFocus = () => void check();
+    const onVisibility = () => {
+      if (!document.hidden) void check();
+    };
     window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [doc]);
 
@@ -346,14 +355,14 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
         <div className="file-doc-header-inner">
         <button type="button" className="btn file-back-btn" onClick={requestExit} title="返回便签列表">
           <IconChevron size={13} style={{ transform: "rotate(180deg)" }} />
-          返回便签
+          返回
         </button>
         <div className="file-doc-meta">
           <div className="file-doc-name-row">
             <span className="file-doc-name">{doc?.name ?? "打开中…"}</span>
             {doc && (
-              <span className={`file-doc-state${dirty ? " dirty" : ""}`}>
-                {dirty ? "● 未保存" : saving ? "保存中…" : saveHint === "saved" ? "已保存" : "已同步"}
+              <span className={`status-pill${dirty ? " dirty" : ""}`}>
+                {dirty ? "未保存" : saving ? "保存中" : saveHint === "saved" ? "已保存" : "已同步"}
               </span>
             )}
           </div>
@@ -405,7 +414,7 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
           onClick={() => void handleImport()}
           title="把当前文件复制并导入到便签库"
         >
-          {importing ? "导入中…" : "导入为便签"}
+          {importing ? "导入中…" : "导入"}
         </button>
         </div>
       </div>
@@ -443,9 +452,9 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
               />
             </div>
           ) : (
-            <div className="content-preview">
+            <div className="content-preview" ref={previewZoom.containerRef}>
               {content.trim() ? (
-                <MarkdownPreviewLazy content={content} dataDir={dataDir} baseDir={doc.dir} />
+                <MarkdownPreviewLazy content={content} dataDir={dataDir} baseDir={doc.dir} style={previewZoom.style} />
               ) : (
                 <div className="empty-state" style={{ padding: 20 }}>
                   <div className="hint">还没有内容可以预览</div>
@@ -477,14 +486,17 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
 
       <div className="editor-footer file-doc-footer">
         <div className="file-doc-footer-inner">
-          <span>{countWords(content)} 字</span>
+          <span>{wordCount} 字</span>
+          {viewMode === "preview" && previewZoom.zoom !== 1 && (
+            <span>缩放 {Math.round(previewZoom.zoom * 100)}%</span>
+          )}
           {doc && (
             <span>
               {doc.encoding.toUpperCase()} · {doc.eol === "\r\n" ? "CRLF" : "LF"}
             </span>
           )}
           <span className="save-state">
-            {dirty ? "有未保存修改（Ctrl+S 保存）" : saveHint === "saved" ? "已保存到文件" : ""}
+            {dirty ? "未保存 · Ctrl+S" : saveHint === "saved" ? "已保存" : ""}
           </span>
         </div>
       </div>

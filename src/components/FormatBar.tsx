@@ -12,14 +12,14 @@ import {
   IconStrikethrough,
 } from "./Icons";
 
-interface FormatItem {
+export interface FormatItem {
   action: FormatAction;
   title: string;
   label?: string;
   Icon?: ComponentType<{ size?: number }>;
 }
 
-const GROUPS: FormatItem[][] = [
+export const FORMAT_GROUPS: FormatItem[][] = [
   [
     { action: "heading1", title: "一级标题 (Ctrl+1)", label: "H1" },
     { action: "heading2", title: "二级标题 (Ctrl+2)", label: "H2" },
@@ -69,7 +69,7 @@ export function FormatBar({ onFormat, variant = "horizontal", className = "" }: 
   const classes = ["format-bar", variant === "vertical" ? "vertical" : "", className].filter(Boolean).join(" ");
   return (
     <div className={classes} role="toolbar" aria-label="文本格式">
-      {GROUPS.map((group, groupIndex) => (
+      {FORMAT_GROUPS.map((group, groupIndex) => (
         <Fragment key={groupIndex}>
           {groupIndex > 0 && <span className="format-sep" aria-hidden="true" />}
           {group.map(renderButton)}

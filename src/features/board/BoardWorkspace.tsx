@@ -979,7 +979,7 @@ export default function BoardWorkspace(props: BoardWorkspaceProps) {
               commitWithHistory((prev) => setAllCollapsed(prev, parentStates.anyExpanded), { immediate: true })
             }
           >
-            {parentStates.anyExpanded ? "折叠全部" : "展开全部"}
+            {parentStates.anyExpanded ? "折叠" : "展开"}
           </button>
           <span className="board-tool-sep" />
           <button className="board-tool-btn" title="撤销 (Ctrl+Z)" disabled={!historyFlags.canUndo} onClick={undo}>

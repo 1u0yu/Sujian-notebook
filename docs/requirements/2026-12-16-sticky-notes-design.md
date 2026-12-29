@@ -343,3 +343,21 @@ sujian/
 6. **浏览器实测**（临时 Vite harness + 真实示例笔记与图片，测试后已清理）：1000px 内容列居中；编辑态与预览态原理图分别约 957px / 935px 宽且完整自适应；保存按钮禁用态为中性可读样式；预览提示块显示「注意」标题与蓝色左边框，编辑态显示「注意」徽标；脑图长便签卡片显示 3 条标题大纲且无溢出，短便签卡片仍显示摘要。
 7. **测试状态**：`vitest` 14 个文件 111 项通过；`tsc --noEmit` 与 `vite build` 通过；`cargo test --lib` 60 项通过，`cargo clippy --all-targets -- -D warnings` 与 `cargo fmt --check` 通过。
 8. **全屏顶部功能栏居中（同日调整）**：`FileDocument` 头部增加 `.file-doc-header-inner`（`max-width: 1000px; margin: 0 auto`），格式栏改为居中，底栏增加 `.file-doc-footer-inner`；根节点在大纲可见时加 `.has-outline`，对头部、格式栏、底栏统一追加 `padding-right: 208px`（大纲 172px + 间距 12px + 原 24px），使全屏 1800px 下四者与正文列同为 1000px 且中轴完全一致（实测中心均为 808px），收起大纲后中心为 900px；900px 最小宽度下头部 `scrollWidth === clientWidth` 无溢出。
+
+## 23. 迭代记录（2026-12-29）：预览缩放、编辑器右键菜单与性能检查
+
+1. **预览区 Ctrl+滚轮缩放**：新增 `src/features/markdown/previewZoom.ts`（`clampPreviewZoom` 限制 0.6～2.4，`nextPreviewZoom` 每次 ±0.1 并四舍五入消除浮点漂移，3 项单测）与 `usePreviewZoom(active)`：在 `.content-preview` 容器上以 `{ passive: false }` 监听 `wheel`，按住 `Ctrl`/`Cmd` 时 `preventDefault()` 阻止 WebView 页面缩放，仅给 `.markdown-body` 设置行内 `zoom`（不补偿宽度，避免缩小后出现横向溢出）；`MarkdownPreview` / `MarkdownPreviewLazy` 增加 `style` 透传，主窗口与外部文档预览均接入，缩放非 100% 时底栏显示当前比例。浏览器实测 60%～240% 缩放正常、无横向滚动，`Ctrl+滚轮` 事件默认行为被阻止。
+2. **编辑器选区右键菜单**：`FormatBar` 导出 `FORMAT_GROUPS` 复用格式定义；新增 `src/components/EditorContextMenu.tsx`（React Portal 渲染 `.menu-pop.editor-context-menu`，自动按视口边界校正位置，点击外部 / 按键 / 失焦 / 缩放关闭，`mousedown` 阻止抢焦点保留选区），包含剪切 / 复制 / 粘贴 / 全选与三组格式按钮；`MarkdownEditor` 在 `EditorView.domEventHandlers.contextmenu` 中仅当选区非空时阻止系统菜单并弹出，剪贴板操作优先 `navigator.clipboard`（失败回退 `execCommand`），格式操作复用 `applyFormatToView`，因此所有使用 `MarkdownEditor` 的窗口自动生效。浏览器实测全选后右键弹出菜单、点击加粗后内容变为 `**hello world\nsecond line**` 且菜单关闭。
+3. **性能检查与优化**：`MarkdownPreview` 将 remark/rehype 插件数组与 `components` 对象提升为模块常量 / `useMemo([dataDir, baseDir])`，避免父组件重渲染时 `ReactMarkdown` 重新解析或重挂预览 DOM；`MainWindow` 与 `FileDocument` 字数改为 `useMemo`；`FileDocument` 外部修改 3 秒轮询在 `document.hidden` 时跳过，并在 `visibilitychange` 重新可见时立即检查；其余检查显示大模块（编辑器、预览、Mermaid）已懒加载，画布视口用 rAF 合并并用 `transform` 定位，未发现常驻忙循环；构建产物主入口约 333 KB（gzip 约 111 KB），编辑器 chunk 约 603 KB、预览 chunk 约 454 KB（含 KaTeX），Mermaid 按需分块，总 dist 约 5.6 MB（含 KaTeX 字体）。
+4. **测试状态**：`vitest` 15 个文件 114 项通过；`tsc --noEmit` 与 `vite build` 通过。
+
+## 24. 迭代记录（2026-12-29）：棱镜液态玻璃界面与对比度加固
+
+1. **视觉方案**：界面整体改为「棱镜流光液态玻璃 + 自适应极光弥散渐变」。
+   - 色彩与背景：主字 / 次字固定为 `#18181B` / `#64646D`（深色 `#F4F4F6` / `#9899A2`）；背景是 135° 柔和底色叠加三团大半径 `radial-gradient` 弥散光斑，浅色为粉彩强度（`--glow-a: 0.16`），深色为低饱和氛围光（`--glow-a: 0.15`，饱和度 0.35 / 明度 0.3）；不使用 `backdrop-filter`。
+   - 玻璃质感：表面 = 135° 对角微染色 + 半透明底（`--surface-*`）；折射内高光边 = 四层 `inset box-shadow`（`--edge-glass`）；环境漫射阴影为左右双色微光 + 轻度中性贴地阴影。
+   - 控件层级：玻璃坞（Dock，图标在上、两字标签在下，选中态为凸透镜）、微凹玻璃槽 + 选中态凸透镜（Trough + Lens）、胶囊玻璃（Pill）；悬浮层底色不透明度 97%。
+   - 布局：侧边栏与大纲扁平化，只留 1px 极淡分割线；标题与标签精简为 2～3 字，共性状态上提到标题栏；数值启用 `tabular-nums`；格式栏在窄窗口下按容器宽度换行。
+2. **对比度加固**：`theme.ts` 导出 `contrastRatio` / `ambientHex` / `compositeHex` / `isCustomBackgroundLowContrast` 与全部预设表；`global.css` 的令牌段、`index.html` 首帧脚本、后端 `settings.rs` 的取值由单测校验一致。强调色拆成填充档 `--accent` 与文字档 `--accent-text`；浅色悬停底由压暗改为提亮，另设 `--bg-hover-raised` 给弹层 / 菜单 / 卡片；提示块标签色、危险文字色、代码注释色各调一档；引用块与提示块里的行内代码改为主字色 + 提亮底；深色自定义背景压暗比例由 0.1 调整为 0.08。
+3. **测试**：`tests/helpers/backgroundModel.ts` 按 `global.css` 的实际背景几何估算窗口内任意位置的底色与玻璃表面颜色；`theme.test.ts` 遍历样式表里出现的每种「表面 × 填充 × 文字色」组合（9 套背景 × 6 套主题色 × 浅色 / 深色）复核 AA。
+4. **测试状态**：`vitest` 15 个文件 134 项通过；`tsc --noEmit` 与 `vite build` 通过。

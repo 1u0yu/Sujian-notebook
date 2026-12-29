@@ -12,6 +12,7 @@ import {
   DEFAULT_CUSTOM_BG_FROM,
   DEFAULT_CUSTOM_BG_TO,
   buildCustomBackground,
+  isCustomBackgroundLowContrast,
   resolveAccent,
   resolveBackground,
   resolveHexColor,
@@ -30,7 +31,7 @@ interface SettingsPanelProps {
 const THEME_OPTIONS: { value: ThemeOption; label: string; icon: typeof IconSun }[] = [
   { value: "light", label: "浅色", icon: IconSun },
   { value: "dark", label: "深色", icon: IconMoon },
-  { value: "system", label: "跟随系统", icon: IconMonitor },
+  { value: "system", label: "系统", icon: IconMonitor },
 ];
 
 export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProps) {
@@ -263,7 +264,7 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
         </div>
         <div className="modal-body">
           <div className="settings-field">
-            <div className="settings-label">外观主题</div>
+            <div className="settings-label">外观</div>
             <div className="segmented">
               {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
                 <button
@@ -303,7 +304,7 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
           </div>
 
           <div className="settings-field">
-            <div className="settings-label">背景主题</div>
+            <div className="settings-label">背景</div>
             <div className="bg-grid" role="group" aria-label="背景主题">
               {BACKGROUND_OPTIONS.map(({ value, label, preview }) => {
                 const active = activeBackground === value;
@@ -356,14 +357,19 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
                   </button>
                 </div>
                 <div className="settings-desc">
-                  起止色相同为纯色，不同则生成斜向渐变；建议选择与当前浅色 / 深色主题协调的颜色。
+                  起止色相同为纯色，不同则生成斜向渐变；深色模式会自动压暗以保证文字可读。
                 </div>
+                {isCustomBackgroundLowContrast(customFrom, customTo) && (
+                  <div className="settings-desc warn">
+                    当前底色偏深，浅色模式下文字对比度不足 4.5:1，建议换浅一些的颜色或改用深色主题。
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           <div className="settings-field">
-            <div className="settings-label">存储位置</div>
+            <div className="settings-label">存储</div>
             <div className="dir-box">
               <div className="dir-path" title={currentDir}>
                 {currentDir || "读取中…"}
@@ -390,7 +396,7 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
           </div>
 
           <div className="settings-field">
-            <div className="settings-label">备份与恢复</div>
+            <div className="settings-label">备份</div>
             <div className="settings-desc">
               整库备份包含全部便签、图片、分组、脑图与磁贴布局。恢复会替换当前全部数据，替换前会先把当前数据保存到 backups 文件夹作为安全快照。
             </div>
@@ -419,7 +425,7 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
 
           <div className="switch-row">
             <div>
-              <div className="settings-label">每日自动备份</div>
+              <div className="settings-label">自动备份</div>
               <div className="settings-desc">
                 启动时若距上次自动备份超过 24 小时，自动在 backups/auto 生成整库备份，保留最近 5 份
               </div>
@@ -434,7 +440,7 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
           </div>
 
           <div className="settings-field">
-            <div className="settings-label">快捷便签快捷键</div>
+            <div className="settings-label">快捷键</div>
             <div style={{ display: "flex", gap: 8 }}>
               <input
                 className={`text-input shortcut-input${recording ? " recording" : ""}`}
@@ -469,7 +475,7 @@ export function SettingsPanel({ settings, onUpdate, onClose }: SettingsPanelProp
           </div>
 
           <div className="switch-row">
-            <div className="settings-label">关闭时最小化到托盘</div>
+            <div className="settings-label">关闭到托盘</div>
             <button
               className={`switch${settings.closeToTray ? " on" : ""}`}
               role="switch"
