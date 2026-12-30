@@ -171,7 +171,7 @@ const markdownHighlight = HighlightStyle.define([
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through", color: "var(--text-muted)" },
   { tag: t.monospace, fontFamily: "var(--font-mono)", fontSize: "0.92em" },
-  { tag: [t.link, t.url], color: "var(--accent-text)" },
+  { tag: [t.link, t.url], color: "var(--accent)" },
   { tag: t.processingInstruction, color: "var(--text-muted)" },
   { tag: t.quote, color: "var(--text-secondary)" },
   { tag: t.contentSeparator, color: "var(--text-muted)" },

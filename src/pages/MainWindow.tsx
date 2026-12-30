@@ -981,8 +981,13 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
     <div className="app-shell">
       <Titlebar
         center={
-          externalPath ? undefined : (
-            <div className="mode-switch" role="tablist" aria-label="视图切换">
+          externalPath ? (
+            <div className="file-doc-titlebar" title={externalPath}>
+              <IconFile size={13} />
+              外部文档 · {externalPath.split(/[\\/]/).pop()}
+            </div>
+          ) : (
+            <div className="mode-switch surface-switch" role="tablist" aria-label="视图切换">
               <button
                 className={surface === "notes" ? "active" : ""}
                 onClick={() => setSurface("notes")}
@@ -1039,12 +1044,7 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
             新建便签
           </button>
 
-          <div className="sidebar-section-title">
-            分组
-            <button className="section-action" onClick={() => setGroupDialog("create")} title="新建分组">
-              <IconPlus size={13} />
-            </button>
-          </div>
+          <div className="sidebar-section-title">分组</div>
           <button
             className={`nav-item group-item${activeGroup === null ? " active" : ""}`}
             onClick={() => void switchGroup(null)}
@@ -1070,7 +1070,12 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
               <span className="nav-count">{groupCount.get(group.id) ?? 0}</span>
             </button>
           ))}
-          <div className="sidebar-section-title">视图</div>
+          <button className="new-group-btn" onClick={() => setGroupDialog("create")} title="新建分组">
+            <IconPlus size={13} />
+            新建分组
+          </button>
+
+          <div className="sidebar-section-title">当前分组</div>
           <button
             className={`nav-item${nav === "all" && !activeTag ? " active" : ""}`}
             onClick={() => {
@@ -1079,7 +1084,7 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
             }}
           >
             <IconAll size={15} />
-            全部
+            {activeGroup === null ? "未分组便签" : groups.find((g) => g.id === activeGroup)?.name ?? "便签"}
             <span className="nav-count">{allCount}</span>
           </button>
           <button
@@ -1093,6 +1098,20 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
             置顶
             <span className="nav-count">{pinnedCount}</span>
           </button>
+          <button
+            className="nav-item"
+            title="打开当前分组的脑图 (Ctrl+B)"
+            onClick={() => {
+              void (async () => {
+                if (await flushSave()) setSurface("board");
+              })();
+            }}
+          >
+            <IconBoard size={15} />
+            本组脑图
+            <span className="nav-count">{groupNotes.length}</span>
+          </button>
+
           <div className="sidebar-section-title">标签</div>
           {tags.length === 0 ? (
             <div className="sidebar-empty-hint">在便签中添加标签后显示在这里</div>
@@ -1114,32 +1133,26 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
           )}
 
           <div className="sidebar-footer">
-            <div className="dock dock-fill">
-              <button
-                className="dock-item open-file-btn"
-                title="打开 Markdown 文件 (Ctrl+O)"
-                onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  setRecentFiles(loadRecentFiles());
-                  setOpenMenuAnchor((prev) => (prev ? null : { x: rect.left, y: rect.top }));
-                }}
-              >
-                <IconFile size={17} />
-                <span>打开</span>
-              </button>
-              <button className="dock-item" title="导入 Markdown" onClick={() => void handleImport()}>
-                <IconUpload size={17} />
-                <span>导入</span>
-              </button>
-              <button className="dock-item" title="回收站" onClick={() => setShowTrash(true)}>
-                <IconTrash size={17} />
-                <span>回收</span>
-              </button>
-              <button className="dock-item" title="设置" onClick={() => setShowSettings(true)}>
-                <IconSettings size={17} />
-                <span>设置</span>
-              </button>
-            </div>
+            <button
+              className="icon-btn open-file-btn"
+              title="打开 Markdown 文件 (Ctrl+O)"
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setRecentFiles(loadRecentFiles());
+                setOpenMenuAnchor((prev) => (prev ? null : { x: rect.left, y: rect.top }));
+              }}
+            >
+              <IconFile size={16} />
+            </button>
+            <button className="icon-btn" title="导入 Markdown" onClick={() => void handleImport()}>
+              <IconUpload size={16} />
+            </button>
+            <button className="icon-btn" title="回收站" onClick={() => setShowTrash(true)}>
+              <IconTrash size={16} />
+            </button>
+            <button className="icon-btn" title="设置" onClick={() => setShowSettings(true)}>
+              <IconSettings size={16} />
+            </button>
           </div>
         </aside>
 
@@ -1150,8 +1163,7 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
               <IconSearch size={15} />
               <input
                 id="note-search-input"
-                placeholder="搜索…"
-                title="搜索便签 (Ctrl+F)"
+                placeholder="搜索便签…  (Ctrl+F)"
                 value={searchText}
                 spellCheck={false}
                 onChange={(e) => onSearchChange(e.target.value)}
@@ -1172,7 +1184,7 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
                     ? `「${activeTag}」标签下还没有便签`
                     : nav === "pinned"
                       ? "还没有置顶的便签"
-                      : "还没有便签\n点击「新建便签」开始"}
+                      : "还没有便签\n点击「新建便签」开始记录"}
               </div>
             ) : (
               visibleNotes.map((note) => (
@@ -1195,83 +1207,14 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
           {isEditing && draft ? (
             <>
               <div className="editor-header">
-                <div className="editor-title-row">
-                  <input
-                    className="title-input"
-                    placeholder="无标题"
-                    value={draft.title}
-                    spellCheck={false}
-                    onChange={(e) => updateDraft({ title: e.target.value })}
-                    onBlur={() => void flushSave()}
-                  />
-                  <div className="dock" role="toolbar" aria-label="便签操作">
-                    <button
-                      className="dock-item"
-                      title="插入图片（也可直接粘贴截图或拖入图片）"
-                      disabled={insertImage.busy}
-                      onClick={() => {
-                        setViewMode("edit");
-                        insertImage.pickImage();
-                      }}
-                    >
-                      <IconImage size={17} />
-                      <span>图片</span>
-                    </button>
-                    <button
-                      className={`dock-item${draft.pinned ? " active" : ""}`}
-                      title={draft.pinned ? "取消置顶" : "置顶便签"}
-                      onClick={togglePin}
-                    >
-                      {draft.pinned ? <IconPinned size={17} /> : <IconPin size={17} />}
-                      <span>置顶</span>
-                    </button>
-                    <button className="dock-item" title="以磁贴固定到桌面（置顶小窗）" onClick={() => void handleOpenTile()}>
-                      <IconTile size={17} />
-                      <span>磁贴</span>
-                    </button>
-                    <button
-                      className="dock-item"
-                      title="在脑图中打开 (Ctrl+B)"
-                      onClick={() => {
-                        void (async () => {
-                          if (!(await flushSave())) return;
-                          setSurface("board");
-                          if (draft) setBoardFocusId(draft.id);
-                        })();
-                      }}
-                    >
-                      <IconBoard size={17} />
-                      <span>脑图</span>
-                    </button>
-                    <button
-                      className={`dock-item${showOutline && outline.length > 0 ? " active" : ""}`}
-                      title={showOutline ? "隐藏大纲" : "显示大纲"}
-                      onClick={toggleOutline}
-                    >
-                      <IconOutline size={17} />
-                      <span>大纲</span>
-                    </button>
-                    <button
-                      className="dock-item"
-                      title="更多"
-                      onClick={(e) => {
-                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                        setMenuAnchor((prev) => (prev ? null : { x: rect.right - 150, y: rect.bottom + 4 }));
-                      }}
-                    >
-                      <IconMore size={17} />
-                      <span>更多</span>
-                    </button>
-                  </div>
-                  <input
-                    ref={insertImage.inputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    hidden
-                    onChange={(e) => void insertImage.onInputChange(e.target.files).then(insertSnippets)}
-                  />
-                </div>
+                <input
+                  className="title-input"
+                  placeholder="无标题"
+                  value={draft.title}
+                  spellCheck={false}
+                  onChange={(e) => updateDraft({ title: e.target.value })}
+                  onBlur={() => void flushSave()}
+                />
                 <div className="tags-row">
                   <div className="group-picker">
                     <button
@@ -1344,12 +1287,73 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
                     预览
                   </button>
                 </div>
-                {viewMode === "edit" && (
-                  <div className="editor-format-row">
-                    <FormatBar onFormat={(action) => editorRef.current?.applyFormat(action)} />
-                  </div>
-                )}
+                <button
+                  className="icon-btn"
+                  title="插入图片（也可直接粘贴截图或拖入图片）"
+                  disabled={insertImage.busy}
+                  onClick={() => {
+                    setViewMode("edit");
+                    insertImage.pickImage();
+                  }}
+                >
+                  <IconImage size={17} />
+                </button>
+                <input
+                  ref={insertImage.inputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(e) => void insertImage.onInputChange(e.target.files).then(insertSnippets)}
+                />
+                <button
+                  className={`icon-btn${draft.pinned ? " active" : ""}`}
+                  title={draft.pinned ? "取消置顶" : "置顶便签"}
+                  onClick={togglePin}
+                >
+                  {draft.pinned ? <IconPinned size={16} /> : <IconPin size={16} />}
+                </button>
+                <button className="icon-btn" title="以磁贴固定到桌面（置顶小窗）" onClick={() => void handleOpenTile()}>
+                  <IconTile size={16} />
+                </button>
+                <button
+                  className="icon-btn"
+                  title="在脑图中打开 (Ctrl+B)"
+                  onClick={() => {
+                    void (async () => {
+                      if (!(await flushSave())) return;
+                      setSurface("board");
+                      if (draft) setBoardFocusId(draft.id);
+                    })();
+                  }}
+                >
+                  <IconBoard size={16} />
+                </button>
+                <button
+                  className={`icon-btn${showOutline && outline.length > 0 ? " active" : ""}`}
+                  title={showOutline ? "隐藏大纲" : "显示大纲"}
+                  onClick={toggleOutline}
+                >
+                  <IconOutline size={16} />
+                </button>
+                <span className="toolbar-spacer" />
+                <button
+                  className="icon-btn"
+                  title="更多"
+                  onClick={(e) => {
+                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                    setMenuAnchor((prev) => (prev ? null : { x: rect.right - 150, y: rect.bottom + 4 }));
+                  }}
+                >
+                  <IconMore size={17} />
+                </button>
               </div>
+
+              {viewMode === "edit" && (
+                <div className="editor-format-row">
+                  <FormatBar onFormat={(action) => editorRef.current?.applyFormat(action)} />
+                </div>
+              )}
 
               <div className="editor-content">
                 <div className="editor-main" ref={editorMainRef}>
@@ -1416,9 +1420,9 @@ export function MainWindow({ settings, dataDir, updateSettings }: MainWindowProp
               <IconLeaf size={34} />
               <div className="empty-title">安静地记下每一件事</div>
               <div className="hint">
-                选择一条便签，或新建一条开始记录
+                在左侧选择一条便签，或点击「新建便签」开始
                 <br />
-                Markdown 编辑与预览 · 可粘贴截图或拖入图片
+                支持 Markdown 编辑与预览，可插入图片（选图 / 粘贴截图 / 拖入文件）
               </div>
               <button className="btn primary" onClick={() => void handleCreate()}>
                 <IconPlus size={14} />

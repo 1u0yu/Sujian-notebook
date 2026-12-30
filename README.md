@@ -209,9 +209,7 @@ sujian/
 │       ├── shortcut.rs        全局快捷键字符串解析
 │       ├── desktop.rs         托盘、快捷键、各窗口创建与窗口事件
 │       └── error.rs           统一错误类型
-├── tests/
-│   ├── unit/                  前端单元测试（Vitest）
-│   └── helpers/               测试辅助：backgroundModel（按 global.css 的实际背景几何估算任意位置的底色与玻璃表面）
+├── tests/unit/                前端单元测试（Vitest）
 ├── docs/
 │   ├── requirements/          设计与迭代文档
 │   └── images/                README 截图

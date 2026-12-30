@@ -355,14 +355,14 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
         <div className="file-doc-header-inner">
         <button type="button" className="btn file-back-btn" onClick={requestExit} title="返回便签列表">
           <IconChevron size={13} style={{ transform: "rotate(180deg)" }} />
-          返回
+          返回便签
         </button>
         <div className="file-doc-meta">
           <div className="file-doc-name-row">
             <span className="file-doc-name">{doc?.name ?? "打开中…"}</span>
             {doc && (
-              <span className={`status-pill${dirty ? " dirty" : ""}`}>
-                {dirty ? "未保存" : saving ? "保存中" : saveHint === "saved" ? "已保存" : "已同步"}
+              <span className={`file-doc-state${dirty ? " dirty" : ""}`}>
+                {dirty ? "● 未保存" : saving ? "保存中…" : saveHint === "saved" ? "已保存" : "已同步"}
               </span>
             )}
           </div>
@@ -414,7 +414,7 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
           onClick={() => void handleImport()}
           title="把当前文件复制并导入到便签库"
         >
-          {importing ? "导入中…" : "导入"}
+          {importing ? "导入中…" : "导入为便签"}
         </button>
         </div>
       </div>
@@ -496,7 +496,7 @@ export function FileDocument({ path, openSeq, dataDir, onExit, onImported, onPat
             </span>
           )}
           <span className="save-state">
-            {dirty ? "未保存 · Ctrl+S" : saveHint === "saved" ? "已保存" : ""}
+            {dirty ? "有未保存修改（Ctrl+S 保存）" : saveHint === "saved" ? "已保存到文件" : ""}
           </span>
         </div>
       </div>

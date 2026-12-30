@@ -351,13 +351,9 @@ sujian/
 3. **性能检查与优化**：`MarkdownPreview` 将 remark/rehype 插件数组与 `components` 对象提升为模块常量 / `useMemo([dataDir, baseDir])`，避免父组件重渲染时 `ReactMarkdown` 重新解析或重挂预览 DOM；`MainWindow` 与 `FileDocument` 字数改为 `useMemo`；`FileDocument` 外部修改 3 秒轮询在 `document.hidden` 时跳过，并在 `visibilitychange` 重新可见时立即检查；其余检查显示大模块（编辑器、预览、Mermaid）已懒加载，画布视口用 rAF 合并并用 `transform` 定位，未发现常驻忙循环；构建产物主入口约 333 KB（gzip 约 111 KB），编辑器 chunk 约 603 KB、预览 chunk 约 454 KB（含 KaTeX），Mermaid 按需分块，总 dist 约 5.6 MB（含 KaTeX 字体）。
 4. **测试状态**：`vitest` 15 个文件 114 项通过；`tsc --noEmit` 与 `vite build` 通过。
 
-## 24. 迭代记录（2026-12-29）：棱镜液态玻璃界面与对比度加固
+## 24. 迭代记录（2026-12-30）：撤销液态玻璃改版并调淡背景渐变
 
-1. **视觉方案**：界面整体改为「棱镜流光液态玻璃 + 自适应极光弥散渐变」。
-   - 色彩与背景：主字 / 次字固定为 `#18181B` / `#64646D`（深色 `#F4F4F6` / `#9899A2`）；背景是 135° 柔和底色叠加三团大半径 `radial-gradient` 弥散光斑，浅色为粉彩强度（`--glow-a: 0.16`），深色为低饱和氛围光（`--glow-a: 0.15`，饱和度 0.35 / 明度 0.3）；不使用 `backdrop-filter`。
-   - 玻璃质感：表面 = 135° 对角微染色 + 半透明底（`--surface-*`）；折射内高光边 = 四层 `inset box-shadow`（`--edge-glass`）；环境漫射阴影为左右双色微光 + 轻度中性贴地阴影。
-   - 控件层级：玻璃坞（Dock，图标在上、两字标签在下，选中态为凸透镜）、微凹玻璃槽 + 选中态凸透镜（Trough + Lens）、胶囊玻璃（Pill）；悬浮层底色不透明度 97%。
-   - 布局：侧边栏与大纲扁平化，只留 1px 极淡分割线；标题与标签精简为 2～3 字，共性状态上提到标题栏；数值启用 `tabular-nums`；格式栏在窄窗口下按容器宽度换行。
-2. **对比度加固**：`theme.ts` 导出 `contrastRatio` / `ambientHex` / `compositeHex` / `isCustomBackgroundLowContrast` 与全部预设表；`global.css` 的令牌段、`index.html` 首帧脚本、后端 `settings.rs` 的取值由单测校验一致。强调色拆成填充档 `--accent` 与文字档 `--accent-text`；浅色悬停底由压暗改为提亮，另设 `--bg-hover-raised` 给弹层 / 菜单 / 卡片；提示块标签色、危险文字色、代码注释色各调一档；引用块与提示块里的行内代码改为主字色 + 提亮底；深色自定义背景压暗比例由 0.1 调整为 0.08。
-3. **测试**：`tests/helpers/backgroundModel.ts` 按 `global.css` 的实际背景几何估算窗口内任意位置的底色与玻璃表面颜色；`theme.test.ts` 遍历样式表里出现的每种「表面 × 填充 × 文字色」组合（9 套背景 × 6 套主题色 × 浅色 / 深色）复核 AA。
-4. **测试状态**：`vitest` 15 个文件 134 项通过；`tsc --noEmit` 与 `vite build` 通过。
+1. **背景**：保留 v0.1.1 的扁平半透明表面与常规圆角；为让界面更安静通透，把 9 套背景预设（暖沙、雾蓝、薄荷、樱粉、暮紫、日出渐变、极光渐变、海岸渐变）的渐变色标向中性底色混合（浅色混入 55% 到 `#f7f8fb`、深色混入 35% 到 `#16181e`），`theme.ts` 的预览色同步；自定义背景仍按用户起止色原样渲染。
+2. **撤销液态玻璃视觉**：此前 `ca5e685` 的视觉改动（棱镜染色表面、玻璃坞、微凹槽 + 凸透镜、弥散光斑、文字色 `#18181B/#64646D` 等）整体回退到 v0.1.1 的 `global.css` / `board.css` / `MainWindow.tsx` / `FileDocument.tsx` / `SettingsPanel.tsx` / `QuickNote.tsx` / `BoardWorkspace.tsx` / `index.html` / `theme.ts`；`tests/helpers/backgroundModel.ts` 等仅服务于玻璃对比度模型的测试辅助一并移除，`tests/unit/theme.test.ts` 回到 7 项。
+3. **保留的功能改动**：同批提交中属于另一会话的功能保留并重新落到原版结构上——预览区 Ctrl+滚轮缩放（`usePreviewZoom`）、编辑器选区右键菜单（`EditorContextMenu`）、`MarkdownPreview` 缓存优化、外部文档隐藏时跳过轮询、主窗口 / 外部文档字数 `useMemo` 缓存；编辑器右键菜单在原版样式下补回 `menu-pop` 布局规则。
+4. **测试状态**：`vitest` 15 个文件 114 项通过；`tsc --noEmit` 与 `vite build` 通过。

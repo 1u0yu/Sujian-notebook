@@ -28,7 +28,7 @@
   touch-action: none;
   /* 细点阵背景：随视口移动由世界层自身承载的浅色底纹替代（保持视觉简洁） */
   background-color: transparent;
-  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 22px 22px;
   contain: strict;
 }
@@ -86,38 +86,42 @@
   will-change: transform;
 }
 
-/* ---- 卡片：棱镜玻璃卡片（数量可能很多，常态只保留轻量高光边与一层贴地阴影） ---- */
+/* ---- 卡片 ---- */
 .board-card {
   position: absolute;
   left: 0;
   top: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  background: var(--surface-card);
-  box-shadow: var(--edge-soft), 0 1px 2px rgba(24, 24, 27, 0.05), 0 8px 20px -12px rgba(24, 24, 27, 0.2);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 18px rgba(15, 23, 42, 0.07);
   overflow: visible;
   cursor: default;
   contain: layout style;
   will-change: transform;
-  transition: box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .board-card:hover {
-  box-shadow: var(--edge-soft), var(--shadow-card-hover);
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06), 0 10px 26px rgba(15, 23, 42, 0.1);
 }
 .board-card.selected {
-  box-shadow: var(--edge-soft), var(--shadow-card-hover), 0 0 0 2px rgb(var(--accent-rgb) / 0.7);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 8px 22px rgba(15, 23, 42, 0.12);
 }
 .board-card.editing {
   opacity: 0.25;
 }
 .board-card.drop-target {
-  box-shadow: var(--edge-soft), 0 0 0 3px var(--accent-soft), 0 0 0 5px var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 5px var(--accent);
 }
 .board-card.dragging {
   z-index: 20;
   cursor: grabbing;
-  box-shadow: var(--edge-soft), 0 18px 40px -14px rgba(24, 24, 27, 0.34);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.2);
   transition: none;
 }
 
@@ -125,7 +129,7 @@
   height: 5px;
   flex-shrink: 0;
   width: 100%;
-  border-radius: 13px 13px 0 0;
+  border-radius: 11px 11px 0 0;
 }
 .board-card-head {
   display: flex;
@@ -147,7 +151,7 @@
 }
 .board-card-pin {
   display: inline-flex;
-  color: var(--accent-text);
+  color: var(--accent);
   flex-shrink: 0;
 }
 .board-card-menu-btn {
@@ -169,7 +173,7 @@
   opacity: 1;
 }
 .board-card-menu-btn:hover {
-  background: var(--bg-hover-raised);
+  background: var(--bg-hover);
   color: var(--text);
 }
 .board-card-body {
@@ -224,7 +228,8 @@
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: 10px;
-  color: var(--accent-text);
+  color: var(--accent);
+  opacity: 0.8;
 }
 .board-card-heading-text {
   overflow: hidden;
@@ -242,14 +247,14 @@
 .board-card-tag {
   font-size: 10.5px;
   line-height: 1;
-  padding: 3px 7px;
-  border-radius: var(--radius-pill);
-  background: var(--fill-soft);
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--bg-sidebar);
   color: var(--text-muted);
   white-space: nowrap;
 }
 
-/* 折叠/展开按钮（仅有子节点的卡片显示）：胶囊玻璃 */
+/* 折叠/展开按钮（仅有子节点的卡片显示） */
 .board-card-collapse {
   position: absolute;
   right: 8px;
@@ -258,22 +263,22 @@
   align-items: center;
   gap: 1px;
   height: 20px;
-  padding: 0 7px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-pill);
-  box-shadow: var(--edge-soft);
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
   color: var(--text-secondary);
   font-size: 10px;
   line-height: 1;
-  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 .board-card-collapse:hover {
-  background: var(--surface-lens);
-  color: var(--accent-text);
-  box-shadow: var(--edge-soft), var(--ring);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
-/* 自由连线把手：悬停/选中时从卡片右侧滑出的半圆按钮 */
+/* 自由连线把手：悬停/选中时从卡片右侧滑出的蓝色半圆按钮 */
 .board-card-link-handle {
   position: absolute;
   right: 0;
@@ -325,7 +330,7 @@
   display: none;
 }
 
-/* ---- 浮动工具栏：紧凑玻璃坞 ---- */
+/* ---- 浮动工具栏 ---- */
 .board-toolbar {
   position: absolute;
   left: 16px;
@@ -335,9 +340,10 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: 16px;
-  background: var(--surface-dock);
-  box-shadow: var(--edge-glass), var(--shadow-ambient);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 .board-tool-btn {
   display: inline-flex;
@@ -346,13 +352,13 @@
   min-width: 30px;
   height: 30px;
   padding: 0 4px;
-  border-radius: 9px;
+  border-radius: 7px;
   color: var(--text-secondary);
   font-size: 12.5px;
-  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 .board-tool-btn:hover {
-  background: var(--dock-hover);
+  background: var(--bg-hover);
   color: var(--text);
 }
 .board-tool-btn.text {
@@ -360,9 +366,8 @@
   font-weight: 500;
 }
 .board-tool-btn.active {
-  background: var(--surface-lens);
-  color: var(--accent-text);
-  box-shadow: var(--edge-soft), var(--shadow-lens);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .board-tool-btn:disabled {
   opacity: 0.38;
@@ -374,24 +379,24 @@
   min-width: 48px;
   height: 30px;
   padding: 0 4px;
-  border-radius: 9px;
+  border-radius: 7px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.12s ease;
 }
 .board-tool-zoom:hover {
-  background: var(--dock-hover);
+  background: var(--bg-hover);
   color: var(--text);
 }
 .board-tool-sep {
   width: 1px;
   height: 18px;
   margin: 0 3px;
-  background: var(--border-strong);
+  background: var(--border);
 }
 
-/* ---- 底部提示条：悬浮在画布之上，用高不透明度的胶囊玻璃 ---- */
+/* ---- 底部提示条 ---- */
 .board-hint {
   position: absolute;
   left: 50%;
@@ -402,11 +407,12 @@
   align-items: center;
   gap: 7px;
   max-width: calc(100% - 32px);
-  padding: 7px 16px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-pop);
-  box-shadow: var(--edge-soft), var(--shadow-pop);
-  color: var(--text-secondary);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  color: var(--text-muted);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
@@ -440,15 +446,16 @@
   font-size: 13px;
 }
 
-/* ---- 编辑器覆盖层：单实例，覆盖在卡片位置；悬浮层用高不透明度玻璃 ---- */
+/* ---- 编辑器覆盖层：单实例，覆盖在卡片位置 ---- */
 .board-editor-overlay {
   position: absolute;
   z-index: 40;
   display: flex;
   flex-direction: column;
-  background: var(--surface-pop);
-  border-radius: 14px;
-  box-shadow: var(--edge-glass), var(--shadow-pop), 0 0 0 2px rgb(var(--accent-rgb) / 0.7);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 16px 40px rgba(15, 23, 42, 0.22);
   overflow: hidden;
   cursor: default;
   user-select: text;
@@ -502,7 +509,6 @@
 }
 .board-editor-loading {
   flex: 1;
-  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -517,7 +523,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* ---- 合并选择提示条：强调色胶囊 ---- */
+/* ---- 合并选择提示条 ---- */
 .board-merge-bar {
   position: absolute;
   left: 50%;
@@ -528,10 +534,10 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px 6px 14px;
-  border-radius: var(--radius-pill);
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-contrast);
-  box-shadow: var(--edge-primary), var(--shadow-primary);
+  box-shadow: var(--shadow);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -578,19 +584,19 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: var(--bg-hover-raised);
+  background: var(--bg-hover);
   color: var(--text-muted);
   font-size: 11px;
   box-shadow: none;
 }
 .board-color-dot.default.active {
   border-color: var(--accent);
-  color: var(--accent-text);
+  color: var(--accent);
 }
 
 /* ============ 桌面迷你树磁贴（tile-tree 窗口） ============ */
 .tree-tile-shell {
-  border-radius: 14px;
+  border-radius: 10px;
 }
 .tree-count {
   font-size: 10.5px;
@@ -626,7 +632,7 @@
   gap: 4px;
   min-height: 26px;
   padding: 2px 6px 2px 2px;
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   cursor: default;
   transition: background-color 0.1s ease;
 }
@@ -654,7 +660,7 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--border-strong);
+  background: var(--border);
 }
 .tree-guide.elbow::before {
   content: "";
@@ -663,7 +669,7 @@
   top: 0;
   width: 1px;
   height: 50%;
-  background: var(--border-strong);
+  background: var(--border);
 }
 .tree-guide.elbow::after {
   content: "";
@@ -672,10 +678,10 @@
   top: 50%;
   width: 7px;
   height: 1px;
-  background: var(--border-strong);
+  background: var(--border);
 }
 .tree-guide.elbow.with-line::after {
-  box-shadow: 0 -13px 0 0 var(--border-strong);
+  box-shadow: 0 -13px 0 0 var(--border);
   width: 7px;
   height: 1px;
 }
@@ -691,7 +697,7 @@
   transition: background-color 0.1s ease, transform 0.12s ease, color 0.1s ease;
 }
 .tree-toggle:hover:not(:disabled) {
-  background: var(--fill-soft);
+  background: var(--bg-sidebar);
   color: var(--text);
 }
 .tree-toggle:disabled {
@@ -727,6 +733,6 @@
 }
 .tree-pin {
   display: inline-flex;
-  color: var(--accent-text);
+  color: var(--accent);
   flex-shrink: 0;
 }
